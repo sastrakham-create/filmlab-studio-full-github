@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d0f13" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>FilmLab Studio — Full Edition</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0d0f13;
+      --panel: #151820;
+      --panel-2: #1c202b;
+      --border: #272c3a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --danger: #ef4444;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text); font-family: var(--font);
+      overflow: hidden; user-select: none;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100dvh; width: 100%;
+    }
+    /* Topbar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+      gap: 8px; flex-shrink: 0; z-index: 20;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: 0.2px;
+    }
+    .brand-dot {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: linear-gradient(135deg, #f59e0b, #ef4444, #8b5cf6);
+      display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff;
+    }
+    .badge-full {
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.16); color: var(--accent); border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 7px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { border-color: #3f475d; background: #232836; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--accent); color: #111; border-color: var(--accent);
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-icon { padding: 7px 9px; }
+    .btn-sm { padding: 5px 9px; font-size: 11.5px; border-radius: 7px; }
+    .btn-active { background: rgba(245,158,11,0.18); border-color: var(--accent); color: var(--accent); }
+
+    /* Main workspace */
+    .workspace {
+      flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative;
+    }
+    @media (min-width: 960px) {
+      .workspace { flex-direction: row; }
+    }
+
+    /* Stage (Canvas area) */
+    .stage-wrap {
+      flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
+      background: radial-gradient(circle at center, #161922 0%, #0b0d11 100%);
+      position: relative;
+    }
+    .stage {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 12px; position: relative; min-height: 0; overflow: hidden;
+    }
+    .stage.dragover::after {
+      content: ""; position: absolute; inset: 10px; border: 2px dashed var(--accent);
+      border-radius: 16px; background: rgba(245,158,11,0.08); pointer-events: none;
+    }
+    #previewCanvas {
+      max-width: 100%; max-height: 100%; object-fit: contain;
+      border-radius: 6px; box-shadow: 0 14px 40px rgba(0,0,0,0.65);
+      cursor: pointer; touch-action: manipulation;
+    }
+    .stage-overlay-top {
+      position: absolute; top: 10px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 8px;
+    }
+    .stage-pill {
+      pointer-events: auto; background: rgba(15, 18, 25, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.1); color: var(--text);
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .stage-pill button {
+      background: none; border: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 13px;
+    }
+    .compare-badge {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,18,25,0.85); border: 1px solid rgba(255,255,255,0.15);
+      padding: 4px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      color: var(--accent); opacity: 0; transition: opacity 0.15s; pointer-events: none;
+    }
+    .compare-badge.show { opacity: 1; }
+
+    /* Sample Switcher & Batch Filmstrip */
+    .filmstrip-bar {
+      display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+      background: rgba(21,24,32,0.92); border-top: 1px solid var(--border);
+      overflow-x: auto; flex-shrink: 0; scrollbar-width: thin;
+    }
+    .filmstrip-bar::-webkit-scrollbar { height: 4px; }
+    .filmstrip-bar::-webkit-scrollbar-thumb { background: #333a4d; border-radius: 4px; }
+    .sample-chip {
+      padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; white-space: nowrap;
+    }
+    .sample-chip.active { color: var(--text); border-color: var(--accent); background: rgba(245,158,11,0.14); }
+    .queue-thumb {
+      position: relative; width: 46px; height: 46px; border-radius: 7px; overflow: hidden;
+      border: 2px solid transparent; cursor: pointer; flex-shrink: 0; background: #000;
+    }
+    .queue-thumb.active { border-color: var(--accent); }
+    .queue-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .queue-remove {
+      position: absolute; top: 1px; right: 1px; width: 16px; height: 16px; border-radius: 50%;
+      background: rgba(0,0,0,0.75); color: #fff; border: none; font-size: 10px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Controls Sidebar / Bottom Sheet */
+    .controls {
+      background: var(--panel); border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+      max-height: 48dvh;
+    }
+    @media (min-width: 960px) {
+      .controls {
+        width: 390px; max-height: none; height: 100%;
+        border-top: none; border-left: 1px solid var(--border);
+      }
+    }
+
+    /* Super Tabs */
+    .super-tabs {
+      display: flex; gap: 4px; padding: 8px 10px 6px; border-bottom: 1px solid var(--border);
+      overflow-x: auto; flex-shrink: 0;
+    }
+    .super-tab {
+      flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; text-align: center; transition: 0.15s;
+    }
+    .super-tab.active {
+      background: var(--panel-2); color: var(--accent); border-color: rgba(245,158,11,0.35);
+    }
+
+    /* Brand Pills */
+    .brand-bar {
+      display: flex; gap: 6px; padding: 7px 10px; overflow-x: auto; flex-shrink: 0;
+      border-bottom: 1px solid var(--border); scrollbar-width: none;
+    }
+    .brand-bar::-webkit-scrollbar { display: none; }
+    .brand-pill {
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; white-space: nowrap; transition: 0.15s;
+    }
+    .brand-pill.active {
+      background: var(--accent); color: #111; border-color: var(--accent);
+    }
+
+    /* Contextual Bar (Ye/R/G or Fisheye Mode) */
+    .context-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 10px; background: rgba(245,158,11,0.08); border-bottom: 1px solid rgba(245,158,11,0.2);
+      flex-shrink: 0; font-size: 11.5px;
+    }
+    .context-bar.show { display: flex; }
+    .ctx-pills { display: flex; gap: 4px; }
+    .ctx-pill {
+      padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .ctx-pill.active { background: var(--accent); color: #111; border-color: var(--accent); }
+
+    /* Presets Grid / Strip */
+    .presets-area {
+      flex: 1; overflow-y: auto; padding: 8px 10px; min-height: 92px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 7px;
+      align-content: start;
+    }
+    .preset-card {
+      position: relative; background: var(--panel-2); border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 8px 8px 7px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 4px; transition: 0.15s;
+    }
+    .preset-card:hover { border-color: #475569; }
+    .preset-card.active {
+      border-color: var(--accent); background: rgba(245, 158, 11, 0.11);
+      box-shadow: 0 0 0 1px rgba(245,158,11,0.3);
+    }
+    .preset-swatch {
+      height: 22px; border-radius: 6px; width: 100%;
+    }
+    .preset-name {
+      font-size: 11.5px; font-weight: 700; line-height: 1.25; color: var(--text);
+      padding-right: 16px;
+    }
+    .preset-sub {
+      font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fav-btn {
+      position: absolute; top: 5px; right: 5px; background: rgba(13,15,19,0.65);
+      border: none; color: #94a3b8; width: 20px; height: 20px; border-radius: 50%;
+      font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .fav-btn.starred { color: #fbbf24; }
+    .del-recipe-btn {
+      position: absolute; top: 5px; right: 5px; background: rgba(239,68,68,0.85);
+      border: none; color: #fff; width: 20px; height: 20px; border-radius: 50%;
+      font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Fine-tune Sliders */
+    .finetune {
+      padding: 8px 12px 10px; border-top: 1px solid var(--border); background: #12151c;
+      flex-shrink: 0; display: flex; flex-direction: column; gap: 7px;
+    }
+    .slider-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px;
+    }
+    .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    .slider-label {
+      display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    .slider-label span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      background: #2b3142; border-radius: 4px; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px;
+      border-radius: 50%; background: var(--accent); border: 2px solid #fff; cursor: pointer;
+    }
+    .quick-toggles {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    }
+
+    /* Footer */
+    .footer {
+      padding: 5px 12px; background: #0b0d11; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--muted); flex-shrink: 0;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 440px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      max-height: 88dvh; overflow-y: auto;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; }
+    .close-btn {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    .field input[type="text"], .field select {
+      width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 13px; outline: none;
+    }
+    .field input[type="text"]:focus { border-color: var(--accent); }
+    .spec-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    .spec-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    .spec-table td:first-child { color: var(--muted); width: 42%; }
+    .spec-table td:last-child { font-weight: 600; text-align: right; }
+    .progress-wrap {
+      display: none; margin-top: 10px; background: var(--panel-2); border-radius: 8px; overflow: hidden; height: 8px;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
+    .toast {
+      position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #1e293b; color: #fff; border: 1px solid var(--accent);
+      padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .empty-state {
+      grid-column: 1 / -1; text-align: center; padding: 24px 12px; color: var(--muted); font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot">◉</div>
+        <span>FilmLab Studio</span>
+        <span class="badge-full">FULL</span>
+      </div>
+      <div class="top-actions">
+        <input type="file" id="fileInput" accept="image/*" multiple hidden />
+        <button class="btn" id="btnImport" title="Import Photos">
+          <span>＋</span><span data-i18n="import">เลือกรูปภาพ</span>
+        </button>
+        <button class="btn btn-icon" id="btnSaveRecipe" title="Save My Recipe">
+          <span>💾</span><span class="hide-xs" data-i18n="saveRecipe">บันทึกสูตร</span>
+        </button>
+        <button class="btn btn-icon" id="btnLang" title="Switch Language">TH</button>
+        <button class="btn btn-primary" id="btnExport">
+          <span>⬇</span><span data-i18n="export">ส่งออก</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left / Top: Canvas Stage -->
+      <div class="stage-wrap">
+        <div class="stage" id="stageDrop">
+          <div class="stage-overlay-top">
+            <div class="stage-pill">
+              <span id="activePresetLabel">PROVIA / STD</span>
+              <button id="btnInfo" title="Recipe Info">ⓘ</button>
+            </div>
+            <div class="stage-pill">
+              <button id="btnCompare" data-i18n="holdCompare">กดค้างเทียบต้นฉบับ</button>
+            </div>
+          </div>
+
+          <canvas id="previewCanvas"></canvas>
+          <div class="compare-badge" id="compareBadge" data-i18n="original">ต้นฉบับ (Original)</div>
+        </div>
+
+        <!-- Sample Switcher + Batch Filmstrip Queue -->
+        <div class="filmstrip-bar" id="filmstripBar">
+          <span style="font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap;" data-i18n="samples">ภาพตัวอย่าง:</span>
+          <button class="sample-chip active" data-sample="portrait" data-i18n="samplePortrait">พอร์ตเทรต</button>
+          <button class="sample-chip" data-sample="landscape" data-i18n="sampleLandscape">วิวภูเขา</button>
+          <button class="sample-chip" data-sample="street" data-i18n="sampleStreet">สตรีตกลางคืน</button>
+          <div id="queueDivider" style="width:1px;height:22px;background:var(--border);display:none;flex-shrink:0;"></div>
+          <div id="queueContainer" style="display:flex;align-items:center;gap:6px;"></div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom: Controls -->
+      <aside class="controls">
+        <!-- Super Tabs -->
+        <div class="super-tabs" id="superTabs">
+          <button class="super-tab active" data-super="camera" data-i18n="tabCamera">สีกล้อง</button>
+          <button class="super-tab" data-super="film" data-i18n="tabFilm">ฟิล์มคลาสสิก</button>
+          <button class="super-tab" data-super="lens" data-i18n="tabLens">เลนส์วินเทจ</button>
+          <button class="super-tab" data-super="my" data-i18n="tabMy">สูตรของฉัน</button>
+          <button class="super-tab" data-super="fav" data-i18n="tabFav">★ โปรด</button>
+        </div>
+
+        <!-- Brand Sub-tabs -->
+        <div class="brand-bar" id="brandBar"></div>
+
+        <!-- Contextual Bar (B&W Filters / Fisheye) -->
+        <div class="context-bar" id="contextBar">
+          <span id="contextLabel" style="font-weight:700;color:var(--accent);">B&W Filter:</span>
+          <div class="ctx-pills" id="contextPills"></div>
+        </div>
+
+        <!-- Presets Grid -->
+        <div class="presets-area" id="presetsArea"></div>
+
+        <!-- Quick Fine-Tune -->
+        <div class="finetune">
+          <div class="slider-grid">
+            <div class="slider-item">
+              <div class="slider-label"><span data-i18n="intensity">ความเข้มฟิลเตอร์</span><span id="valIntensity">100%</span></div>
+              <input type="range" id="slIntensity" min="0" max="100" value="100" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span data-i18n="exposure">ความสว่าง (EV)</span><span id="valExposure">0.0</span></div>
+              <input type="range" id="slExposure" min="-150" max="150" value="0" />
+            </div>
+            <div class="slider-item">
+              <div class="slider-label"><span data-i18n="grain">เม็ดเกรนฟิล์ม</span><span id="valGrain">0%</span></div>
+              <input type="range" id="slGrain" min="0" max="100" value="0" />
+            </div>
+            <div class="slider-item" id="optSliderWrap">
+              <div class="slider-label"><span id="optSliderLabel" data-i18n="glow">แสงฟุ้ง / ขอบมืด</span><span id="valOpt">0%</span></div>
+              <input type="range" id="slOpt" min="0" max="100" value="0" />
+            </div>
+          </div>
+          <div class="quick-toggles">
+            <button class="btn btn-sm" id="btnAutoEnhance">✨ <span data-i18n="autoEnhance">ผิวเนียน/วิวคม</span></button>
+            <button class="btn btn-sm" id="btnBorder">⬜ <span data-i18n="filmBorder">กรอบฟิล์ม</span></button>
+            <button class="btn btn-sm" id="btnReset">↺ <span data-i18n="reset">รีเซ็ต</span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Clean Footer (No personal credits) -->
+    <footer class="footer">
+      <span>FilmLab Studio • Full Edition</span>
+      <span id="resInfo">100% Client-Side Processing</span>
+    </footer>
+  </div>
+
+  <!-- Info Modal -->
+  <div class="modal-backdrop" id="infoModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="infoTitle">Recipe Info</h3>
+        <button class="close-btn" data-close="infoModal">✕</button>
+      </div>
+      <p id="infoDesc" style="margin:0 0 10px;font-size:12.5px;color:var(--muted);line-height:1.5;"></p>
+      <table class="spec-table" id="infoTable"></table>
+    </div>
+  </div>
+
+  <!-- Save Recipe Modal -->
+  <div class="modal-backdrop" id="saveModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 data-i18n="saveRecipeTitle">บันทึกสูตรส่วนตัว (My Recipe)</h3>
+        <button class="close-btn" data-close="saveModal">✕</button>
+      </div>
+      <div class="field">
+        <label data-i18n="recipeNameLabel">ตั้งชื่อสูตรของคุณ</label>
+        <input type="text" id="recipeNameInput" placeholder="เช่น โทนพอร์ตเทรตประจำตัว / ทริปทะเล" />
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:14px;" id="saveSummary"></div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;" id="btnConfirmSave" data-i18n="confirmSave">บันทึกสูตร</button>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 data-i18n="exportTitle">ส่งออกภาพความละเอียดสูง</h3>
+        <button class="close-btn" data-close="exportModal">✕</button>
+      </div>
+      <div class="field">
+        <label data-i18n="fileFormat">รูปแบบไฟล์</label>
+        <select id="expFormat">
+          <option value="image/jpeg">JPG (แนะนำสำหรับแชร์โซเชียล)</option>
+          <option value="image/png">PNG (ความคมชัดสูงสุด)</option>
+        </select>
+      </div>
+      <div class="field" id="expQualityWrap">
+        <label data-i18n="quality">คุณภาพภาพ (Quality)</label>
+        <select id="expQuality">
+          <option value="0.95" selected>95% (สูงมาก)</option>
+          <option value="1.0">100% (สูงสุด)</option>
+          <option value="0.82">82% (ไฟล์เล็ก)</option>
+        </select>
+      </div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="expBorderCheck" style="width:16px;height:16px;accent-color:var(--accent);" />
+        <label for="expBorderCheck" style="margin:0;cursor:pointer;color:var(--text);" data-i18n="includeBorder">ใส่กรอบฟิล์มสีขาวพร้อมชื่อโทน</label>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" id="btnDoExportOne" data-i18n="exportCurrent">ดาวน์โหลดภาพปัจจุบัน (Full Res)</button>
+        <button class="btn" style="width:100%;justify-content:center;display:none;" id="btnDoExportBatch">📦 ส่งออกทั้งหมดเป็นไฟล์ ZIP</button>
+      </div>
+      <div class="progress-wrap" id="expProgressWrap"><div class="progress-bar" id="expProgressBar"></div></div>
+      <div id="expStatus" style="font-size:11.5px;color:var(--muted);margin-top:6px;text-align:center;"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ================= I18N =================
+  const I18N = {
+    th: {
+      import: "เลือกรูปภาพ", saveRecipe: "บันทึกสูตร", export: "ส่งออก",
+      holdCompare: "กดค้างเทียบต้นฉบับ", original: "ต้นฉบับ (Original)",
+      samples: "ภาพตัวอย่าง:", samplePortrait: "พอร์ตเทรต", sampleLandscape: "วิวภูเขา", sampleStreet: "สตรีตกลางคืน",
+      tabCamera: "สีกล้อง", tabFilm: "ฟิล์มคลาสสิก", tabLens: "เลนส์วินเทจ", tabMy: "สูตรของฉัน", tabFav: "★ โปรด",
+      intensity: "ความเข้มฟิลเตอร์", exposure: "ความสว่าง (EV)", grain: "เม็ดเกรนฟิล์ม", glow: "แสงฟุ้ง / ขอบมืด",
+      fisheyeCurve: "ความโค้งตาปลา", autoEnhance: "ผิวเนียน/วิวคม", filmBorder: "กรอบฟิล์ม", reset: "รีเซ็ต",
+      saveRecipeTitle: "บันทึกสูตรส่วนตัว (My Recipe)", recipeNameLabel: "ตั้งชื่อสูตรของคุณ",
+      confirmSave: "บันทึกสูตร", exportTitle: "ส่งออกภาพความละเอียดสูง", fileFormat: "รูปแบบไฟล์",
+      quality: "คุณภาพภาพ (Quality)", includeBorder: "ใส่กรอบฟิล์มสีขาวพร้อมชื่อโทน",
+      exportCurrent: "ดาวน์โหลดภาพปัจจุบัน (Full Res)",
+      emptyMy: "ยังไม่มีสูตรที่บันทึกไว้ กดปุ่ม 💾 ด้านบนเพื่อบันทึกโทนที่คุณปรับไว้ใช้ซ้ำได้เลย",
+      emptyFav: "ยังไม่มีโทนโปรด กดรูปดาว ★ ที่การ์ดโทนสีเพื่อปักหมุดไว้ที่นี่",
+      savedToast: "บันทึกสูตรส่วนตัวเรียบร้อย", deletedToast: "ลบสูตรแล้ว",
+      exportedToast: "ส่งออกไฟล์เรียบร้อย", batchExportBtn: (n) => `📦 ส่งออกทั้งหมด (${n} รูป เป็น ZIP)`
+    },
+    en: {
+      import: "Import", saveRecipe: "Save Look", export: "Export",
+      holdCompare: "Hold to Compare", original: "Original",
+      samples: "Samples:", samplePortrait: "Portrait", sampleLandscape: "Landscape", sampleStreet: "Night Street",
+      tabCamera: "Camera", tabFilm: "Classic Film", tabLens: "Lens Optics", tabMy: "My Recipes", tabFav: "★ Favs",
+      intensity: "Intensity", exposure: "Exposure (EV)", grain: "Film Grain", glow: "Glow / Vignette",
+      fisheyeCurve: "Fisheye Curve", autoEnhance: "Auto Enhance", filmBorder: "Film Border", reset: "Reset",
+      saveRecipeTitle: "Save Custom Recipe", recipeNameLabel: "Recipe Name",
+      confirmSave: "Save Recipe", exportTitle: "High-Res Export", fileFormat: "File Format",
+      quality: "Image Quality", includeBorder: "Include White Film Border & Title",
+      exportCurrent: "Download Current Photo (Full Res)",
+      emptyMy: "No saved recipes yet. Click 💾 above to save your current look for one-tap reuse.",
+      emptyFav: "No favorites yet. Click ★ on any preset card to pin it here.",
+      savedToast: "Recipe saved!", deletedToast: "Recipe deleted",
+      exportedToast: "Export complete!", batchExportBtn: (n) => `📦 Export All (${n} photos as ZIP)`
+    }
+  };
+
+  // ================= PRESET DATABASE =================
+  // Each preset defines color science params:
+  // ev (-1..1), contrast (-0.5..0.8), sat (-1..0.8), wbR (-1..1), wbB (-1..1), tintG (-0.3..0.3),
+  // hi (-0.5..0.5), sh (-0.5..0.5), matte (0..0.25), bw (false|true), bwFilter ('STD'|'Ye'|'R'|'G'),
+  // sepia (0..1), grain (0..80), glow (0..80), vig (0..80), clarity (0..60),
+  // skinGlow (0..1), edgeSoft (0..1), fisheye (0..1),
+  // hsl: { red:[h,s,l], orange:[h,s,l], yellow:[h,s,l], green:[h,s,l], cyan:[h,s,l], blue:[h,s,l], purple:[h,s,l], magenta:[h,s,l] }
+  const PRESETS = [
+    // --- CANON ---
+    { id:"canon_portrait", super:"camera", brand:"Canon", name:"Canon Portrait Glow", sub:"ขับผิวนวล อมชมพูระเรื่อ", swatch:"linear-gradient(135deg,#fde2d2,#f7b7a3,#d48c70)",
+      cfg:{ ev:0.15, contrast:-0.05, sat:0.06, wbR:0.08, wbB:0.02, tintG:-0.06, hi:-0.12, sh:0.15, glow:24, skinGlow:0.7, hsl:{ orange:[2,-8,14], red:[0,6,4], yellow:[-4,-12,6] } },
+      spec:{ Base:"Canon Portrait Picture Style", Tone:"Warm-Pink Skin Luminance", Highlight:"Soft Roll-off" } },
+    { id:"canon_bright", super:"camera", brand:"Canon", name:"Canon Bright White", sub:"ผิวขาวใส สไตล์เกาหลี-ญี่ปุ่น", swatch:"linear-gradient(135deg,#fff5f2,#f3d9d2,#cbd5e1)",
+      cfg:{ ev:0.28, contrast:-0.1, sat:-0.05, wbR:0.03, wbB:0.05, tintG:-0.05, hi:-0.18, sh:0.24, glow:18, skinGlow:0.85, hsl:{ orange:[4,-16,18], yellow:[-6,-22,10] } },
+      spec:{ Base:"Canon Bright Skin Engine", Tone:"High-Key Clean White", Shadows:"+24% Lift" } },
+    { id:"canon_daylight", super:"camera", brand:"Canon", name:"Canon Soft Daylight", sub:"ผิวเนียนละมุน กลางแจ้ง", swatch:"linear-gradient(135deg,#fbe5d6,#e2b49a,#8aa6b8)",
+      cfg:{ ev:0.1, contrast:0.02, sat:0.04, wbR:0.05, wbB:-0.02, tintG:-0.03, hi:-0.15, sh:0.12, glow:12, skinGlow:0.5, hsl:{ orange:[0,-5,10], green:[4,-8,0] } },
+      spec:{ Base:"Canon Daylight Neutral", Tone:"Natural Skin + Soft Sun" } },
+
+    // --- NIKON (LANDSCAPE) ---
+    { id:"nikon_vivid", super:"camera", brand:"Nikon", name:"Nikon Vivid Landscape", sub:"ฟ้าลึก เขียวอิ่ม วิวคมชัด", swatch:"linear-gradient(135deg,#0284c7,#16a34a,#1e293b)",
+      cfg:{ ev:0.02, contrast:0.18, sat:0.22, wbR:0, wbB:0.05, hi:-0.12, sh:0.2, clarity:28, hsl:{ blue:[0,26,-10], cyan:[-2,20,-4], green:[4,24,-4] } },
+      spec:{ Base:"Nikon Active D-Lighting + Vivid", DR:"Wide Landscape DR", Clarity:"+28" } },
+    { id:"nikon_morning", super:"camera", brand:"Nikon", name:"Nikon Morning Clear", sub:"ใสเคลียร์ ตัดหมอก วิวเช้า", swatch:"linear-gradient(135deg,#38bdf8,#93c5fd,#334155)",
+      cfg:{ ev:0.08, contrast:0.14, sat:0.08, wbR:-0.06, wbB:0.12, hi:-0.08, sh:0.16, clarity:34, hsl:{ blue:[2,16,4], cyan:[0,18,6] } },
+      spec:{ Base:"Nikon Clarity Dehaze", WB:"Cool Crisp Morning" } },
+    { id:"nikon_golden", super:"camera", brand:"Nikon", name:"Nikon Golden Horizon", sub:"แสงเย็นส้มทอง เปิดเงาภูเขา", swatch:"linear-gradient(135deg,#f97316,#f59e0b,#4c1d95)",
+      cfg:{ ev:0.04, contrast:0.12, sat:0.18, wbR:0.16, wbB:-0.14, hi:-0.2, sh:0.28, clarity:18, hsl:{ orange:[0,24,4], yellow:[-4,18,2], purple:[4,18,-4] } },
+      spec:{ Base:"Nikon Sunset Dynamic", Shadows:"Deep Shadow Recovery" } },
+
+    // --- NIKON | RED (10 OFFICIAL) ---
+    { id:"red_filmbias", super:"camera", brand:"Nikon | RED", name:"RED Film Bias", sub:"หนังฮอลลีวูดอุ่นออร์แกนิก", swatch:"linear-gradient(135deg,#d97706,#78350f,#1c1917)",
+      cfg:{ ev:0.02, contrast:0.16, sat:0.06, wbR:0.14, wbB:-0.12, hi:-0.18, sh:-0.08, matte:0.03, grain:10, hsl:{ orange:[-2,10,2], blue:[-4,-12,-6] } },
+      spec:{ Base:"RED IPP2 Film Bias", Tone:"Golden Hollywood Organic" } },
+    { id:"red_cinebias", super:"camera", brand:"Nikon | RED", name:"CineBias", sub:"หนังโมเดิร์น เย็นนุ่มลึก", swatch:"linear-gradient(135deg,#0f766e,#1e3a5f,#0f172a)",
+      cfg:{ ev:0, contrast:0.14, sat:-0.06, wbR:-0.06, wbB:0.08, tintG:0.04, hi:-0.14, sh:-0.1, hsl:{ cyan:[0,14,-4], blue:[-4,10,-8], orange:[0,-8,0] } },
+      spec:{ Base:"Nikon Z × RED CineBias", Tone:"Clean Modern Cool Cinema" } },
+    { id:"red_cinebias_t", super:"camera", brand:"Nikon | RED", name:"CineBias-T", sub:"Cool Atmosphere โทนนิ่งสงบ", swatch:"linear-gradient(135deg,#115e59,#334155,#0f172a)",
+      cfg:{ ev:-0.04, contrast:0.06, sat:-0.16, wbR:-0.1, wbB:0.1, tintG:0.07, hi:-0.12, sh:0.04, matte:0.05, hsl:{ orange:[0,-18,2], cyan:[2,12,-4] } },
+      spec:{ Base:"RED CineBias-T", Tone:"Teal-Green Atmospheric Indoor" } },
+    { id:"red_cinebias_c", super:"camera", brand:"Nikon | RED", name:"CineBias-C", sub:"Crisp Teal Contrast คมดราม่า", swatch:"linear-gradient(135deg,#0369a1,#0f172a,#020617)",
+      cfg:{ ev:0, contrast:0.28, sat:-0.08, wbR:-0.08, wbB:0.12, hi:0.08, sh:-0.2, clarity:22, hsl:{ blue:[-2,14,-10], cyan:[0,16,-6] } },
+      spec:{ Base:"RED CineBias-C", Tone:"Crisp Teal High Contrast" } },
+    { id:"red_cinebias_cc", super:"camera", brand:"Nikon | RED", name:"CineBias-CC", sub:"Noir Vibes ดิสโทเปีย ลึกลับ", swatch:"linear-gradient(135deg,#134e4a,#1e293b,#020617)",
+      cfg:{ ev:-0.12, contrast:0.3, sat:-0.25, wbR:-0.14, wbB:0.14, tintG:0.06, hi:-0.05, sh:-0.28, vig:32, hsl:{ red:[0,-30,-8], orange:[0,-25,-6], cyan:[0,18,-8] } },
+      spec:{ Base:"RED CineBias-CC", Tone:"Deep Teal Noir" } },
+    { id:"red_cinebias_wc", super:"camera", brand:"Nikon | RED", name:"CineBias-WC", sub:"Grit & Glow ดิบเข้ม ผิวอุ่น", swatch:"linear-gradient(135deg,#b45309,#292524,#09090b)",
+      cfg:{ ev:-0.04, contrast:0.32, sat:-0.05, wbR:0.1, wbB:-0.08, hi:0.06, sh:-0.26, grain:16, clarity:20, hsl:{ orange:[0,12,2], blue:[0,-20,-12] } },
+      spec:{ Base:"RED CineBias-WC", Tone:"Gritty Blacks + Warm Skin" } },
+    { id:"red_cinebias_tc", super:"camera", brand:"Nikon | RED", name:"CineBias-TC", sub:"Green Edge ไซไฟ ศิลปะ", swatch:"linear-gradient(135deg,#15803d,#0369a1,#09090b)",
+      cfg:{ ev:-0.02, contrast:0.2, sat:0.05, wbR:-0.12, wbB:0.08, tintG:0.12, hi:-0.1, sh:-0.14, hsl:{ green:[6,22,-4], blue:[-4,18,-8], orange:[0,-20,0] } },
+      spec:{ Base:"RED CineBias-TC", Tone:"Experimental Sci-Fi Green" } },
+    { id:"red_offset", super:"camera", brand:"Nikon | RED", name:"CineBias Offset", sub:"วินเทจสุภาพ หนังอินดี้", swatch:"linear-gradient(135deg,#ca8a04,#475569,#1e293b)",
+      cfg:{ ev:0.04, contrast:0.04, sat:-0.14, wbR:0.08, wbB:-0.04, hi:-0.16, sh:0.12, matte:0.08, hsl:{ orange:[0,-12,4], yellow:[-4,-10,2] } },
+      spec:{ Base:"RED CineBias Offset", Tone:"Soft Split-Tone Indie" } },
+    { id:"red_achromic", super:"camera", brand:"Nikon | RED", name:"CineBias Achromic", sub:"ขาว-ดำละเอียด เปิดเงาครบ", swatch:"linear-gradient(135deg,#d4d4d8,#52525b,#18181b)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0.02, contrast:-0.04, hi:-0.1, sh:0.22, matte:0.04, grain:8 },
+      spec:{ Base:"RED CineBias Achromic", Tone:"Low-Contrast Fine B&W" } },
+    { id:"red_bleach", super:"camera", brand:"Nikon | RED", name:"CineBias Bleach Bypass", sub:"หนังแอ็กชัน ซีดดิบ คอนทราสต์จัด", swatch:"linear-gradient(135deg,#94a3b8,#334155,#020617)",
+      cfg:{ ev:-0.04, contrast:0.42, sat:-0.58, wbR:-0.04, wbB:0.04, hi:0.15, sh:-0.32, clarity:30, grain:14 },
+      spec:{ Base:"RED Bleach Bypass", Tone:"Desaturated High-Grit Action" } },
+
+    // --- SONY ---
+    { id:"sony_scinetone", super:"camera", brand:"Sony", name:"Sony S-Cinetone", sub:"หนังโมเดิร์น ผิวนุ่มดูแพง", swatch:"linear-gradient(135deg,#e2b89b,#64748b,#1e293b)",
+      cfg:{ ev:0.04, contrast:0.06, sat:-0.08, wbR:0.04, wbB:0.02, hi:-0.18, sh:0.08, matte:0.03, hsl:{ orange:[0,-6,6], red:[0,-10,0] } },
+      spec:{ Base:"Sony Cinema Line S-Cinetone", Tone:"Clean Commercial Cinema" } },
+    { id:"sony_fl", super:"camera", brand:"Sony", name:"Sony FL (Film)", sub:"สีตุ่นเท่ ฟ้าเขียวหม่น Moody", swatch:"linear-gradient(135deg,#475569,#1e3a4c,#0f172a)",
+      cfg:{ ev:-0.04, contrast:0.2, sat:-0.22, wbR:-0.04, wbB:0.06, tintG:0.04, hi:-0.1, sh:-0.14, hsl:{ green:[8,-30,-8], blue:[-6,-18,-10], cyan:[0,-10,-6] } },
+      spec:{ Base:"Sony Creative Look FL", Tone:"Moody Modern Street" } },
+    { id:"sony_in", super:"camera", brand:"Sony", name:"Sony IN (Instant)", sub:"โทนแมตต์นุ่ม ฟีลอินสแตนท์", swatch:"linear-gradient(135deg,#cbd5e1,#94a3b8,#475569)",
+      cfg:{ ev:0.06, contrast:-0.14, sat:-0.26, wbR:0.04, wbB:-0.02, hi:-0.16, sh:0.2, matte:0.14, grain:8 },
+      spec:{ Base:"Sony Creative Look IN", Tone:"Matte Minimal Instant" } },
+    { id:"sony_sh", super:"camera", brand:"Sony", name:"Sony SH (Soft High-key)", sub:"สว่างฟุ้ง ใสละมุน คาเฟ่", swatch:"linear-gradient(135deg,#f8fafc,#e2e8f0,#94a3b8)",
+      cfg:{ ev:0.24, contrast:-0.16, sat:-0.1, wbR:0.02, wbB:0.04, hi:-0.14, sh:0.22, glow:22 },
+      spec:{ Base:"Sony Creative Look SH", Tone:"Bright Airy High-Key" } },
+
+    // --- FUJIFILM DIGITAL SIM ---
+    { id:"fuji_provia", super:"camera", brand:"Fujifilm", name:"PROVIA / STD", sub:"สีกลางสมดุล ใช้ได้ทุกแนว", swatch:"linear-gradient(135deg,#3b82f6,#22c55e,#f59e0b)",
+      cfg:{ ev:0, contrast:0.06, sat:0.06, hi:-0.04, sh:0.02 },
+      spec:{ Base:"PROVIA / Standard", Tone:"Balanced True-to-Life" } },
+    { id:"fuji_velvia", super:"camera", brand:"Fujifilm", name:"Velvia / VIVID", sub:"สีจัด คอนทราสต์สูง สายวิว", swatch:"linear-gradient(135deg,#1d4ed8,#15803d,#dc2626)",
+      cfg:{ ev:0, contrast:0.24, sat:0.36, hi:0.04, sh:-0.16, hsl:{ green:[0,26,-6], blue:[0,26,-8], red:[0,20,-4] } },
+      spec:{ Base:"Velvia / Vivid", Tone:"High Saturation Landscape" } },
+    { id:"fuji_astia", super:"camera", brand:"Fujifilm", name:"ASTIA / Soft", sub:"โทนละมุน พอร์ตเทรตผิวเนียน", swatch:"linear-gradient(135deg,#fda4af,#fcd34d,#60a5fa)",
+      cfg:{ ev:0.06, contrast:-0.06, sat:0.08, wbR:0.04, hi:-0.12, sh:0.12, skinGlow:0.35, hsl:{ orange:[0,-4,8] } },
+      spec:{ Base:"ASTIA / Soft", Tone:"Soft Midtones & Smooth Skin" } },
+    { id:"fuji_cc", super:"camera", brand:"Fujifilm", name:"Classic Chrome", sub:"สารคดี สตรีต สีตุ่นมีมิติ", swatch:"linear-gradient(135deg,#64748b,#0f766e,#78350f)",
+      cfg:{ ev:0, contrast:0.14, sat:-0.24, wbR:0.02, wbB:0.02, hi:-0.1, sh:-0.12, hsl:{ cyan:[-4,6,-4], blue:[-6,-18,-8], green:[8,-24,-6], red:[4,-10,-4] } },
+      spec:{ Base:"Classic Chrome", Tone:"Documentary Muted Shadows" } },
+    { id:"fuji_cneg", super:"camera", brand:"Fujifilm", name:"Classic Neg.", sub:"เงาเขียวฟ้า แดงส้มจัด ยุค 90", swatch:"linear-gradient(135deg,#dc2626,#0d9488,#1e293b)",
+      cfg:{ ev:0, contrast:0.24, sat:-0.06, wbR:0.04, wbB:-0.04, tintG:0.05, hi:0.06, sh:-0.18, hsl:{ red:[-4,24,-6], orange:[-4,16,0], green:[10,-20,-10], cyan:[4,14,-6] } },
+      spec:{ Base:"Classic Negative", Tone:"Cool Shadows + Punchy Red/Orange" } },
+    { id:"fuji_proneghi", super:"camera", brand:"Fujifilm", name:"PRO Neg. Hi", sub:"พอร์ตเทรตคอนทราสต์คม", swatch:"linear-gradient(135deg,#e5b299,#6b7280,#1f2937)",
+      cfg:{ ev:0.02, contrast:0.16, sat:-0.1, wbR:0.02, hi:-0.06, sh:-0.1, hsl:{ orange:[0,-6,6] } },
+      spec:{ Base:"PRO Neg. Hi (2012)", Tone:"Punchy Studio Portrait" } },
+    { id:"fuji_pronegstd", super:"camera", brand:"Fujifilm", name:"PRO Neg. Std", sub:"โทนกลางนุ่ม ไล่เฉดผิวเนียน", swatch:"linear-gradient(135deg,#f3d5c0,#9ca3af,#4b5563)",
+      cfg:{ ev:0.05, contrast:-0.1, sat:-0.14, hi:-0.12, sh:0.14, hsl:{ orange:[0,-8,8] } },
+      spec:{ Base:"PRO Neg. Std (2012)", Tone:"Soft Gradation Portrait" } },
+    { id:"fuji_reala", super:"camera", brand:"Fujifilm", name:"REALA ACE", sub:"สมดุลสีจริง คอนทราสต์คม", swatch:"linear-gradient(135deg,#0ea5e9,#10b981,#f59e0b)",
+      cfg:{ ev:0.02, contrast:0.16, sat:0.04, hi:-0.14, sh:-0.06, clarity:14 },
+      spec:{ Base:"REALA ACE", Tone:"Faithful Color + Crisp Tonality" } },
+    { id:"fuji_nneg", super:"camera", brand:"Fujifilm", name:"Nostalgic Neg.", sub:"อุ่นอำพัน เหมือนภาพอัดเก่า", swatch:"linear-gradient(135deg,#f59e0b,#b45309,#451a03)",
+      cfg:{ ev:0.04, contrast:0.12, sat:0.1, wbR:0.18, wbB:-0.18, hi:-0.14, sh:0.06, hsl:{ yellow:[-6,18,4], orange:[-2,14,2], blue:[-4,-16,-6] } },
+      spec:{ Base:"Nostalgic Negative", Tone:"Amber Highlights & Rich Shadows" } },
+    { id:"fuji_eterna", super:"camera", brand:"Fujifilm", name:"ETERNA / Cinema", sub:"หนังแฟลต นุ่มนวล เกลี่ยง่าย", swatch:"linear-gradient(135deg,#64748b,#475569,#1e293b)",
+      cfg:{ ev:0.02, contrast:-0.2, sat:-0.32, hi:-0.22, sh:0.22, matte:0.1 },
+      spec:{ Base:"ETERNA Cinema", Tone:"Low Contrast Cinematic Flat" } },
+    { id:"fuji_bleach", super:"camera", brand:"Fujifilm", name:"ETERNA Bleach Bypass", sub:"ซีดดิบ คอนทราสต์จัดจ้าน", swatch:"linear-gradient(135deg,#9ca3af,#374151,#030712)",
+      cfg:{ ev:-0.02, contrast:0.38, sat:-0.6, hi:0.12, sh:-0.28, clarity:24 },
+      spec:{ Base:"ETERNA Bleach Bypass", Tone:"High Contrast Desaturated" } },
+    { id:"fuji_forte", super:"camera", brand:"Fujifilm", name:"Forte Chrome", sub:"ฟิล์มสไลด์เข้ม แม่สีอิ่มลึก", swatch:"linear-gradient(135deg,#e11d48,#1d4ed8,#ca8a04)",
+      cfg:{ ev:0, contrast:0.26, sat:0.16, wbR:0.04, wbB:-0.04, hi:0.06, sh:-0.22, hsl:{ red:[0,22,-4], blue:[0,18,-8], yellow:[0,14,-2] } },
+      spec:{ Base:"Forte Chrome", Tone:"Slide-Inspired Deep Primaries" } },
+    { id:"fuji_acros", super:"camera", brand:"Fujifilm", name:"ACROS", sub:"ขาวดำเกรนละเอียด (รองรับ Ye/R/G)", swatch:"linear-gradient(135deg,#f8fafc,#64748b,#020617)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0, contrast:0.24, hi:0.06, sh:-0.18, grain:14, supportsBwFilter:true },
+      spec:{ Base:"ACROS", Tone:"Fine Grain Deep Shadows (Ye/R/G)" } },
+    { id:"fuji_mono", super:"camera", brand:"Fujifilm", name:"Monochrome", sub:"ขาวดำมาตรฐาน (รองรับ Ye/R/G)", swatch:"linear-gradient(135deg,#e2e8f0,#64748b,#0f172a)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0, contrast:0.12, hi:0, sh:-0.08, grain:6, supportsBwFilter:true },
+      spec:{ Base:"Monochrome", Tone:"Classic B&W (Ye/R/G)" } },
+    { id:"fuji_sepia", super:"camera", brand:"Fujifilm", name:"Sepia", sub:"โทนน้ำตาลอุ่นวินเทจ", swatch:"linear-gradient(135deg,#d6b892,#8c6239,#2b1b0e)",
+      cfg:{ bw:true, sepia:0.85, ev:0.02, contrast:0.1, matte:0.06, grain:12 },
+      spec:{ Base:"Sepia", Tone:"Warm Archival Brown" } },
+
+    // --- PENTAX / OLYMPUS / PANASONIC / HASSELBLAD / RICOH / LEICA / SIGMA ---
+    { id:"pentax_rev", super:"camera", brand:"Pentax", name:"Pentax Reversal", sub:"เขียว-ฟ้าอิ่มลึก คอนทราสต์แน่น", swatch:"linear-gradient(135deg,#059669,#1d4ed8,#0f172a)",
+      cfg:{ ev:0, contrast:0.22, sat:0.24, hi:0.04, sh:-0.16, hsl:{ green:[0,26,-6], blue:[0,22,-8] } },
+      spec:{ Base:"Pentax Reversal Film", Tone:"Deep Emerald & Slide Punch" } },
+    { id:"pentax_satobi", super:"camera", brand:"Pentax", name:"Pentax Satobi", sub:"โทนตุ่นคลาสสิก ฟ้าอมคราม", swatch:"linear-gradient(135deg,#475569,#9a3412,#1e293b)",
+      cfg:{ ev:0, contrast:0.12, sat:-0.18, wbR:0.06, wbB:-0.04, hi:-0.1, sh:-0.08, hsl:{ blue:[-8,-12,-6], red:[4,10,-4] } },
+      spec:{ Base:"Pentax Custom Image Satobi", Tone:"Muted Classic Cyan-Brown" } },
+    { id:"oly_blue", super:"camera", brand:"Olympus", name:"Olympus Blue", sub:"ฟ้าโอลิมปัส คมใสสไตล์ญี่ปุ่น", swatch:"linear-gradient(135deg,#0284c7,#38bdf8,#1e3a8a)",
+      cfg:{ ev:0.04, contrast:0.14, sat:0.14, wbR:-0.04, wbB:0.1, clarity:16, hsl:{ blue:[-2,30,-4], cyan:[0,24,4] } },
+      spec:{ Base:"Olympus Vivid Blue", Tone:"Signature Crisp Japanese Sky" } },
+    { id:"oly_vivid", super:"camera", brand:"Olympus", name:"Olympus Vivid", sub:"สีสดคม สะอาดตา", swatch:"linear-gradient(135deg,#0ea5e9,#22c55e,#eab308)",
+      cfg:{ ev:0.04, contrast:0.16, sat:0.2, clarity:18 },
+      spec:{ Base:"Olympus i-Enhance Vivid", Tone:"Bright Crisp Color" } },
+    { id:"pana_classicneo", super:"camera", brand:"Panasonic", name:"Lumix L.ClassicNeo", sub:"Japan Tone ฟุ้งละมุน เงาฟ้าอ่อน", swatch:"linear-gradient(135deg,#bae6fd,#fde68a,#64748b)",
+      cfg:{ ev:0.12, contrast:-0.12, sat:-0.12, wbR:-0.04, wbB:0.08, tintG:0.04, hi:-0.16, sh:0.22, matte:0.08, glow:16, hsl:{ cyan:[0,12,8], blue:[-4,-8,6], orange:[0,-8,10] } },
+      spec:{ Base:"Lumix L.ClassicNeo", Tone:"Japanese Airy Pastel Film" } },
+    { id:"pana_japan_airy", super:"camera", brand:"Panasonic", name:"Japan Airy Pastel", sub:"สว่างนุ่ม สบายตาแบบนิตยสารญี่ปุ่น", swatch:"linear-gradient(135deg,#e0f2fe,#fce7f3,#94a3b8)",
+      cfg:{ ev:0.2, contrast:-0.18, sat:-0.16, wbR:-0.02, wbB:0.09, hi:-0.2, sh:0.26, matte:0.1, glow:24, hsl:{ green:[8,-18,8], blue:[-4,-6,10] } },
+      spec:{ Base:"Japan Magazine Tone", Tone:"Soft Overexposed Airy Cyan" } },
+    { id:"hassel_hncs", super:"camera", brand:"Hasselblad", name:"HNCS Natural Color", sub:"สีเที่ยงตรงระดับมีเดียมฟอร์แมต", swatch:"linear-gradient(135deg,#d6c7b2,#6b7c85,#1c1f24)",
+      cfg:{ ev:0.02, contrast:0.08, sat:0.02, hi:-0.2, sh:0.1, clarity:12, hsl:{ orange:[0,-4,4], green:[2,-6,0] } },
+      spec:{ Base:"Hasselblad Natural Color Solution", Tone:"Smooth Medium-Format Gradation" } },
+    { id:"ricoh_pos", super:"camera", brand:"Ricoh", name:"Ricoh Positive Film", sub:"สตรีตสีเข้ม คมจัด ขอบภาพมืด", swatch:"linear-gradient(135deg,#dc2626,#0f766e,#09090b)",
+      cfg:{ ev:-0.02, contrast:0.28, sat:0.18, hi:0.04, sh:-0.22, vig:32, clarity:18 },
+      spec:{ Base:"Ricoh GR Positive Film", Tone:"Punchy Street + Natural Vignette" } },
+    { id:"ricoh_neg", super:"camera", brand:"Ricoh", name:"Ricoh Negative Film", sub:"นุ่มลง มีเสน่ห์ฟิล์มสตรีต", swatch:"linear-gradient(135deg,#d97706,#475569,#1e293b)",
+      cfg:{ ev:0.02, contrast:0.1, sat:-0.1, wbR:0.06, wbB:-0.04, matte:0.06, vig:20, grain:10 },
+      spec:{ Base:"Ricoh GR Negative Film", Tone:"Balanced Analog Street" } },
+    { id:"leica_nat", super:"camera", brand:"Leica", name:"Leica Natural", sub:"ไล่เฉดแสงเงาลึก โทนอุ่นหรูหรา", swatch:"linear-gradient(135deg,#c29b70,#4b5563,#111827)",
+      cfg:{ ev:0, contrast:0.16, sat:-0.04, wbR:0.06, wbB:-0.02, hi:-0.12, sh:-0.14, vig:18, clarity:14 },
+      spec:{ Base:"Leica Look Natural", Tone:"Deep Micro-Contrast & Luxury Skin" } },
+    { id:"leica_vivid", super:"camera", brand:"Leica", name:"Leica Vivid", sub:"สีเข้มลึก คมชัดมีน้ำหนัก", swatch:"linear-gradient(135deg,#b91c1c,#1e40af,#111827)",
+      cfg:{ ev:0, contrast:0.22, sat:0.18, hi:-0.06, sh:-0.16, vig:16, clarity:20 },
+      spec:{ Base:"Leica Look Vivid", Tone:"Rich Deep Color" } },
+    { id:"sigma_foveon", super:"camera", brand:"Sigma", name:"Sigma Foveon", sub:"ผิวสัมผัสคมลึก ไล่เฉดละเอียด", swatch:"linear-gradient(135deg,#0f766e,#b45309,#0f172a)",
+      cfg:{ ev:0, contrast:0.2, sat:0.1, clarity:38, hi:-0.08, sh:-0.12 },
+      spec:{ Base:"Sigma Foveon X3 Look", Tone:"High Micro-Texture & Depth" } },
+    { id:"sigma_powder", super:"camera", brand:"Sigma", name:"Sigma Powder Blue", sub:"ฟ้าพาสเทลใส เอกลักษณ์ Sigma fp", swatch:"linear-gradient(135deg,#93c5fd,#cbd5e1,#334155)",
+      cfg:{ ev:0.08, contrast:0.04, sat:-0.16, wbR:-0.1, wbB:0.14, hi:-0.12, sh:0.12, hsl:{ blue:[0,16,8], cyan:[0,18,6], orange:[0,-14,4] } },
+      spec:{ Base:"Sigma fp Powder Blue", Tone:"Cool Pastel Blue-Grey" } },
+
+    // ================= CLASSIC FILM =================
+    // --- FUJIFILM ANALOG ---
+    { id:"film_superia100", super:"film", brand:"Fujifilm Film", name:"Fujicolor Superia 100", sub:"เงาเขียวไซแอน สีสดคม", swatch:"linear-gradient(135deg,#10b981,#ef4444,#1e293b)",
+      cfg:{ ev:0.02, contrast:0.14, sat:0.12, wbR:-0.02, wbB:0.02, tintG:0.06, grain:10, hsl:{ green:[4,14,-2], red:[0,14,0] } },
+      spec:{ Base:"Fujicolor Superia 100", Grain:"Fine", Character:"Cool Green Shadows" } },
+    { id:"film_superia400", super:"film", brand:"Fujifilm Film", name:"Fujicolor Superia 400", sub:"สตรีตฟิล์มยุค 90 เงาติดเขียว", swatch:"linear-gradient(135deg,#059669,#f59e0b,#1e293b)",
+      cfg:{ ev:0.02, contrast:0.16, sat:0.08, wbR:-0.03, wbB:0.02, tintG:0.08, hi:-0.06, sh:-0.08, grain:20, hsl:{ green:[6,12,-4], red:[-2,14,0] } },
+      spec:{ Base:"Fujicolor Superia X-TRA 400", Grain:"Medium", Character:"Iconic 90s Fuji Green" } },
+    { id:"film_superia800", super:"film", brand:"Fujifilm Film", name:"RR Superia 800", sub:"Pro Neg Std • Daylight R-2 B-3", swatch:"linear-gradient(135deg,#14b8a6,#eab308,#1e293b)",
+      cfg:{ ev:0.04, contrast:0.12, sat:0.16, wbR:-0.08, wbB:-0.1, tintG:0.06, hi:0.06, sh:0.08, grain:26 },
+      spec:{ Base:"Pro Neg Std (RR Recipe)", WB:"Daylight (R-2, B-3)", DR:"DR200", HiSh:"Hi +1 / Sh +1 / Col +4", Grain:"Weak-Med" } },
+    { id:"film_pro400h", super:"film", brand:"Fujifilm Film", name:"Fujicolor Pro 400H", sub:"พาสเทลสว่าง เขียวมิ้นต์ ผิวสะอาด", swatch:"linear-gradient(135deg,#a7f3d0,#fde68a,#bae6fd)",
+      cfg:{ ev:0.16, contrast:-0.1, sat:-0.06, wbR:-0.04, wbB:0.06, tintG:0.05, hi:-0.18, sh:0.2, matte:0.06, grain:14, hsl:{ cyan:[4,14,8], green:[8,-10,6], orange:[0,-8,10] } },
+      spec:{ Base:"Fujicolor Pro 400H", Tone:"Airy Mint-Pastel Portrait" } },
+    { id:"film_ind100", super:"film", brand:"Fujifilm Film", name:"Fujicolor 100 Industrial", sub:"สีญี่ปุ่นยุค 90 สดใสติดเขียวอ่อน", swatch:"linear-gradient(135deg,#34d399,#60a5fa,#fbbf24)",
+      cfg:{ ev:0.06, contrast:0.1, sat:0.1, wbR:-0.02, wbB:0.04, tintG:0.05, grain:12 },
+      spec:{ Base:"Fujicolor 100 (Gyomuyo)", Tone:"Classic Japanese Everyday Film" } },
+    { id:"film_velvia50", super:"film", brand:"Fujifilm Film", name:"Fujichrome Velvia 50", sub:"ฟิล์มสไลด์สีจัด เกรนเนียนมาก", swatch:"linear-gradient(135deg,#1d4ed8,#15803d,#b91c1c)",
+      cfg:{ ev:-0.02, contrast:0.28, sat:0.38, hi:0.06, sh:-0.2, grain:4, hsl:{ green:[0,28,-6], blue:[0,24,-8], magenta:[0,18,-4] } },
+      spec:{ Base:"Fujichrome Velvia 50 (RVP)", Type:"Color Reversal Slide", Grain:"Ultra Fine" } },
+    { id:"film_provia100f", super:"film", brand:"Fujifilm Film", name:"Fujichrome Provia 100F", sub:"สไลด์สีตรง คมสะอาด", swatch:"linear-gradient(135deg,#2563eb,#16a34a,#f59e0b)",
+      cfg:{ ev:0, contrast:0.14, sat:0.1, hi:0, sh:-0.06, grain:5 },
+      spec:{ Base:"Fujichrome Provia 100F", Type:"Daylight Slide", Grain:"Ultra Fine" } },
+    { id:"film_sensia", super:"film", brand:"Fujifilm Film", name:"Fujichrome Sensia 100", sub:"สไลด์นุ่มนวล โทนผิวสวย", swatch:"linear-gradient(135deg,#f59e0b,#38bdf8,#64748b)",
+      cfg:{ ev:0.04, contrast:0.08, sat:0.08, wbR:0.04, hi:-0.06, sh:0.06, grain:8 },
+      spec:{ Base:"Fujichrome Sensia 100", Type:"Consumer Slide", Tone:"Smooth Natural" } },
+    { id:"film_natura", super:"film", brand:"Fujifilm Film", name:"Fujifilm Natura 1600", sub:"แสงน้อย อุ่นนุ่ม เกรนหยาบมีเสน่ห์", swatch:"linear-gradient(135deg,#f59e0b,#78716c,#292524)",
+      cfg:{ ev:0.1, contrast:-0.06, sat:-0.04, wbR:0.1, wbB:-0.06, hi:-0.14, sh:0.22, matte:0.1, grain:38 },
+      spec:{ Base:"Fujifilm Natura 1600", ISO:"1600 Low-Light", Grain:"Strong Organic" } },
+    { id:"film_presto", super:"film", brand:"Fujifilm Film", name:"Neopan Presto 400", sub:"ขาว-ดำคอนทราสต์จัด เกรนคลาสสิก", swatch:"linear-gradient(135deg,#e5e7eb,#4b5563,#030712)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0, contrast:0.28, hi:0.08, sh:-0.2, grain:28 },
+      spec:{ Base:"Neopan 400 Presto", Type:"B&W Negative", Grain:"Classic 400" } },
+    { id:"film_acros100", super:"film", brand:"Fujifilm Film", name:"Neopan Acros 100", sub:"ขาว-ดำเกรนเนียน ไล่เฉดเทาหรู", swatch:"linear-gradient(135deg,#f1f5f9,#64748b,#0f172a)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0.02, contrast:0.18, hi:0.04, sh:-0.12, grain:10 },
+      spec:{ Base:"Neopan 100 Acros", Type:"Orthopanchromatic B&W", Grain:"Ultra Fine" } },
+
+    // --- KODAK ---
+    { id:"kodak_gold_recipe", super:"film", brand:"Kodak", name:"Kodak Gold 200 / Gold II", sub:"Classic Chrome • R+4 B-5 EV+1/3", swatch:"linear-gradient(135deg,#fbbf24,#d97706,#451a03)",
+      cfg:{ ev:0.12, contrast:0.1, sat:0.06, wbR:0.18, wbB:-0.22, hi:-0.08, sh:-0.06, grain:14, hsl:{ yellow:[-4,14,4], orange:[0,10,4], blue:[-4,-12,-6] } },
+      spec:{ Base:"Classic Chrome", WB:"Daylight (R+4, B-5)", DR:"DR200", HiSh:"Hi -1 / Sh +1 / Col +1", Grain:"Weak (Small)", EV:"+1/3" } },
+    { id:"kodak_gold_snap", super:"film", brand:"Kodak", name:"Kodak Gold 200 (Pro Neg Hi)", sub:"FL Light 1 • R+4 B-3 EV+1", swatch:"linear-gradient(135deg,#f59e0b,#eab308,#78350f)",
+      cfg:{ ev:0.25, contrast:0.08, sat:0.08, wbR:0.18, wbB:-0.14, tintG:0.03, hi:-0.16, sh:0.08, grain:0 },
+      spec:{ Base:"Pro Neg Hi (SnapTech Zone)", WB:"FL Light 1 (R+4, B-3)", DR:"DR100", HiSh:"Hi -2 / Sh -1 / Col +1", SharpNR:"Sharp -2 / NR 0", EV:"+1" } },
+    { id:"kodak_gold_lr", super:"film", brand:"Kodak", name:"Kodak Gold (LR HSL)", sub:"สูตรตาราง PhotoFleem 8 สี", swatch:"linear-gradient(135deg,#f59e0b,#b45309,#52525b)",
+      cfg:{ ev:0.04, contrast:0.2, sat:-0.1, wbR:0.06, wbB:-0.08, hi:-0.32, sh:0.24, matte:0.1, grain:10,
+        hsl:{ red:[25,-20,-7], orange:[-4,-20,10], yellow:[-2,-29,8], green:[24,-64,-2], cyan:[-1,-11,-1], blue:[0,-43,-16], purple:[5,-40,8], magenta:[0,-58,0] } },
+      spec:{ Base:"Lightroom 8-Channel HSL", Tone:"Contrast +20 / Hi -46 / Sh +30", WhitesBlacks:"W -30 / B +29", Green:"Hue +24 / Sat -64" } },
+    { id:"kodak_portra160", super:"film", brand:"Kodak", name:"Kodak Portra 160", sub:"Classic Chrome • FL1 R-1 B-1 EV+1", swatch:"linear-gradient(135deg,#fde68a,#f5d0c5,#93c5fd)",
+      cfg:{ ev:0.24, contrast:0.02, sat:0.1, wbR:-0.04, wbB:-0.04, tintG:0.02, hi:-0.16, sh:0.02, grain:0, skinGlow:0.35 },
+      spec:{ Base:"Classic Chrome (SnapTech Zone)", WB:"FL Light 1 (R-1, B-1)", DR:"Auto", HiSh:"Hi -2 / Sh 0 / Col +2", SharpNR:"Sharp -2 / NR -2", EV:"+1" } },
+    { id:"kodak_portra400", super:"film", brand:"Kodak", name:"Kodak Portra 400", sub:"โทนละมุน สีผิวอมชมพู-ทอง", swatch:"linear-gradient(135deg,#fed7aa,#fbcfe8,#94a3b8)",
+      cfg:{ ev:0.12, contrast:-0.04, sat:0.04, wbR:0.1, wbB:-0.08, hi:-0.16, sh:0.14, matte:0.04, grain:14, skinGlow:0.4, hsl:{ orange:[0,-6,8], yellow:[-4,-8,4] } },
+      spec:{ Base:"Kodak Portra 400", Tone:"Warm Pastel Portrait", Grain:"Fine-Medium" } },
+    { id:"kodak_portra800", super:"film", brand:"Kodak", name:"Kodak Portra 800", sub:"อุ่นเข้มขึ้น เกรนชัด สวยทุกแสง", swatch:"linear-gradient(135deg,#fb923c,#f472b6,#334155)",
+      cfg:{ ev:0.08, contrast:0.08, sat:0.12, wbR:0.12, wbB:-0.1, hi:-0.12, sh:0.08, grain:26 },
+      spec:{ Base:"Kodak Portra 800", Tone:"Rich Warm + Noticeable Grain" } },
+    { id:"kodachrome_ii", super:"film", brand:"Kodak", name:"Kodachrome II", sub:"Classic Chrome • R+3 B-4 EV+1/3", swatch:"linear-gradient(135deg,#ef4444,#eab308,#1e293b)",
+      cfg:{ ev:0.1, contrast:0.2, sat:-0.08, wbR:0.14, wbB:-0.18, hi:0.08, sh:-0.14, grain:14, clarity:12 },
+      spec:{ Base:"Classic Chrome (SnapTech Zone)", WB:"Auto (R+3, B-4)", DR:"DR200", HiSh:"Hi +1 / Sh +2 / Col -1", SharpNR:"Sharp +1 / NR -3", EV:"+1/3" } },
+    { id:"kodachrome_1976", super:"film", brand:"Kodak", name:"Kodachrome / 1976 Kodak", sub:"Nostalgic Neg • R-2 B-4 Col+4", swatch:"linear-gradient(135deg,#dc2626,#d97706,#1c1917)",
+      cfg:{ ev:0.02, contrast:0.26, sat:0.22, wbR:-0.08, wbB:-0.18, hi:0.12, sh:-0.22, grain:32, hsl:{ red:[0,18,-4], yellow:[-4,16,0] } },
+      spec:{ Base:"Nostalgic Neg.", WB:"Auto (R-2, B-4)", DR:"DR200", HiSh:"Hi +1.5 / Sh +3 / Col +4", Grain:"Strong (Small)" } },
+    { id:"kodachrome_64", super:"film", brand:"Kodak", name:"Kodachrome 64", sub:"ฟิล์มสไลด์ในตำนาน เงาแน่น", swatch:"linear-gradient(135deg,#b91c1c,#ca8a04,#0f172a)",
+      cfg:{ ev:0, contrast:0.24, sat:0.08, wbR:0.08, wbB:-0.1, hi:0.04, sh:-0.2, grain:8, clarity:18, hsl:{ red:[2,18,-6], blue:[-4,-10,-8] } },
+      spec:{ Base:"Kodachrome 64 Slide", Tone:"Iconic Documentary Slide" } },
+    { id:"kodak_classic", super:"film", brand:"Kodak", name:"Classic Kodak Color", sub:"Classic Chrome • R+2 B-2 DR200", swatch:"linear-gradient(135deg,#f59e0b,#64748b,#1e293b)",
+      cfg:{ ev:0.04, contrast:0.12, sat:-0.08, wbR:0.1, wbB:-0.1, hi:-0.1, sh:-0.06, grain:10 },
+      spec:{ Base:"Classic Chrome (FUJISTYLE)", WB:"Auto (R+2, B-2)", DR:"DR200" } },
+    { id:"kodak_colorplus", super:"film", brand:"Kodak", name:"Kodak ColorPlus 200", sub:"วินเทจเรียบง่าย เหลือง-เขียวอุ่น", swatch:"linear-gradient(135deg,#eab308,#84cc16,#44403c)",
+      cfg:{ ev:0.04, contrast:0.08, sat:0.02, wbR:0.08, wbB:-0.14, tintG:0.04, hi:-0.08, sh:0.04, grain:18 },
+      spec:{ Base:"Kodak ColorPlus 200", Tone:"Simple Warm Nostalgic" } },
+    { id:"kodak_ultramax", super:"film", brand:"Kodak", name:"Kodak Ultramax 400", sub:"สีสด คอนทราสต์และเกรนชัด สตรีต", swatch:"linear-gradient(135deg,#2563eb,#ef4444,#eab308)",
+      cfg:{ ev:0.02, contrast:0.2, sat:0.18, wbR:0.06, wbB:-0.06, hi:0.04, sh:-0.12, grain:28, hsl:{ blue:[0,18,-4], red:[0,16,-2] } },
+      spec:{ Base:"Kodak Ultramax 400", Tone:"Punchy Street & Low-Light" } },
+    { id:"kodak_ektar", super:"film", brand:"Kodak", name:"Kodak Ektar 100", sub:"ASTIA • R+3 B-2 Sh+3 Col+4", swatch:"linear-gradient(135deg,#dc2626,#0284c7,#16a34a)",
+      cfg:{ ev:0, contrast:0.22, sat:0.28, wbR:0.14, wbB:-0.1, hi:0.08, sh:-0.2, grain:0, clarity:14 },
+      spec:{ Base:"ASTIA/Soft (SnapTech Zone)", WB:"Auto (R+3, B-2)", HiSh:"Hi +1 / Sh +3 / Col +4", SharpNR:"Sharp +1 / NR -3", Grain:"Off (Finest)" } },
+    { id:"kodak_trix", super:"film", brand:"Kodak", name:"Kodak Tri-X 400", sub:"Monochrome +R • เกรนจัด มีมิติ", swatch:"linear-gradient(135deg,#e2e8f0,#334155,#020617)",
+      cfg:{ bw:true, bwFilter:"R", ev:0, contrast:0.26, hi:0.08, sh:-0.18, grain:36, clarity:14 },
+      spec:{ Base:"Monochrome +R (SnapTech Zone)", DR:"DR200", HiSh:"Hi +1 / Sh +2", Grain:"Strong", "XTOL (20°C)":"Stock 8.5m | 1:1 9.5m" } },
+    { id:"kodak_tmax100", super:"film", brand:"Kodak", name:"Kodak T-Max 100", sub:"ขาว-ดำเกรนละเอียด คมสะอาด", swatch:"linear-gradient(135deg,#f8fafc,#64748b,#0f172a)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0.02, contrast:0.18, hi:0.02, sh:-0.1, grain:8, clarity:16 },
+      spec:{ Base:"Kodak T-Max 100", Grain:"Ultra Fine T-Grain", "XTOL (20°C)":"Stock 9.0m | 1:1 10.0m" } },
+    { id:"kodak_tmax400", super:"film", brand:"Kodak", name:"Kodak T-Max 400", sub:"ขาว-ดำคม เกรนละเอียดกว่า Tri-X", swatch:"linear-gradient(135deg,#e2e8f0,#475569,#09090b)",
+      cfg:{ bw:true, bwFilter:"Ye", ev:0, contrast:0.22, hi:0.05, sh:-0.14, grain:18, clarity:12 },
+      spec:{ Base:"Kodak T-Max 400", Grain:"Fine 400", "XTOL (20°C)":"Stock 8.5m | 1:1 9.5m" } },
+
+    // --- AGFA ---
+    { id:"agfa_vista100", super:"film", brand:"Agfa", name:"Agfa Vista 100", sub:"สีสดออกแดง-อุ่น คอนทราสต์จัด", swatch:"linear-gradient(135deg,#ef4444,#f97316,#0d9488)",
+      cfg:{ ev:0.02, contrast:0.2, sat:0.16, wbR:0.1, wbB:-0.08, tintG:0.04, hi:0.04, sh:-0.14, grain:10, hsl:{ red:[-4,24,-4], orange:[-2,16,0], green:[8,-12,-6] } },
+      spec:{ Base:"Classic Neg. (Agfa Vista 100)", Tone:"Vibrant Red-Warm + Cool Shadow" } },
+    { id:"agfa_vista200", super:"film", brand:"Agfa", name:"Agfa Vista 200", sub:"แดง-ส้มเด่น ฟีลฟิล์มยุค 2000", swatch:"linear-gradient(135deg,#dc2626,#f59e0b,#115e59)",
+      cfg:{ ev:0.02, contrast:0.22, sat:0.18, wbR:0.12, wbB:-0.1, tintG:0.05, hi:0.06, sh:-0.16, grain:18, hsl:{ red:[-4,26,-4], green:[10,-14,-8] } },
+      spec:{ Base:"Classic Neg. (Agfa Vista 200)", Tone:"Iconic Red-Punchy Consumer Film" } },
+    { id:"agfa_vista400", super:"film", brand:"Agfa", name:"Agfa Vista 400", sub:"สดจัด เกรนชัด สนุกแบบสตรีต", swatch:"linear-gradient(135deg,#e11d48,#ea580c,#1e293b)",
+      cfg:{ ev:0.02, contrast:0.24, sat:0.2, wbR:0.1, wbB:-0.08, tintG:0.05, grain:28, hsl:{ red:[-4,24,-4] } },
+      spec:{ Base:"Classic Neg. (Agfa Vista 400)", Grain:"Medium-Strong" } },
+    { id:"agfa_ultra", super:"film", brand:"Agfa", name:"Agfa Ultra 100 v2", sub:"สีจัดจ้านที่สุด สดเข้มป๊อปอาร์ต", swatch:"linear-gradient(135deg,#ef4444,#2563eb,#eab308)",
+      cfg:{ ev:0, contrast:0.28, sat:0.44, wbR:0.06, wbB:-0.04, hi:0.08, sh:-0.18, grain:12 },
+      spec:{ Base:"Agfa Ultra 100 v2", Tone:"Extreme Pop-Art Saturation" } },
+    { id:"agfa_optima", super:"film", brand:"Agfa", name:"Agfa Optima 200", sub:"ฟิล์มคลาสสิก นุ่มนวล สมดุล", swatch:"linear-gradient(135deg,#fb923c,#38bdf8,#475569)",
+      cfg:{ ev:0.04, contrast:0.08, sat:0.04, wbR:0.06, wbB:-0.04, hi:-0.08, sh:0.06, grain:14 },
+      spec:{ Base:"PROVIA / Standard (RR Agfa Optima)", Tone:"Balanced Classic European Film" } },
+    { id:"agfa_apx400", super:"film", brand:"Agfa", name:"Agfa APX 400", sub:"ขาว-ดำเกรนชัด ดิบสไตล์ยุโรป", swatch:"linear-gradient(135deg,#d4d4d8,#52525b,#09090b)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0, contrast:0.22, hi:0.04, sh:-0.14, grain:38 },
+      spec:{ Base:"Agfa APX 400", Tone:"Grainy European Mono" } },
+    { id:"agfa_scala", super:"film", brand:"Agfa", name:"Agfa Scala", sub:"สไลด์ขาว-ดำ ไล่เฉดเทาหรูหรา", swatch:"linear-gradient(135deg,#f8fafc,#94a3b8,#020617)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0.04, contrast:0.24, hi:0.1, sh:-0.18, grain:10, clarity:16 },
+      spec:{ Base:"ACROS (RR Agfa Scala)", Tone:"B&W Reversal Slide Gradation" } },
+
+    // --- B&W COLLECTION ---
+    { id:"bw_acros", super:"film", brand:"B&W", name:"ACROS (Ye/R/G)", sub:"ขาวดำเกรนละเอียด เลือกฟิลเตอร์สีได้", swatch:"linear-gradient(135deg,#f8fafc,#64748b,#020617)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0, contrast:0.24, hi:0.06, sh:-0.18, grain:14, supportsBwFilter:true },
+      spec:{ Base:"ACROS", Filter:"Supports STD / Ye / R / G" } },
+    { id:"bw_mono", super:"film", brand:"B&W", name:"Monochrome (Ye/R/G)", sub:"ขาวดำมาตรฐาน เลือกฟิลเตอร์สีได้", swatch:"linear-gradient(135deg,#e2e8f0,#64748b,#0f172a)",
+      cfg:{ bw:true, bwFilter:"STD", ev:0, contrast:0.12, grain:6, supportsBwFilter:true },
+      spec:{ Base:"Monochrome", Filter:"Supports STD / Ye / R / G" } },
+    { id:"bw_hicontrast", super:"film", brand:"B&W", name:"Hi-Contrast B&W", sub:"ขาวดำจัดจ้าน เงาดำลึก สตรีต", swatch:"linear-gradient(135deg,#ffffff,#334155,#000000)",
+      cfg:{ bw:true, bwFilter:"R", ev:-0.02, contrast:0.44, hi:0.16, sh:-0.32, grain:24, vig:22 },
+      spec:{ Base:"Daido / Street Hi-Contrast", Tone:"Hard Blacks & Bright Highlights" } },
+    { id:"bw_sepia", super:"film", brand:"B&W", name:"Vintage Sepia", sub:"โทนน้ำตาลอุ่นภาพเก่า", swatch:"linear-gradient(135deg,#d6b892,#8c6239,#2b1b0e)",
+      cfg:{ bw:true, sepia:0.85, ev:0.02, contrast:0.1, matte:0.06, grain:16 },
+      spec:{ Base:"Archival Sepia", Tone:"Warm Brown" } },
+
+    // ================= VINTAGE & LENS OPTICS =================
+    { id:"lens_planar", super:"lens", brand:"Carl Zeiss", name:"Carl Zeiss Planar", sub:"คมจรดขอบ มิติ 3D Pop สีอิ่มสะอาด", swatch:"linear-gradient(135deg,#1d4ed8,#0f766e,#111827)",
+      cfg:{ ev:0, contrast:0.18, sat:0.1, wbR:-0.03, wbB:0.04, clarity:34, vig:12 },
+      spec:{ Optics:"Carl Zeiss Planar T*", Signature:"Balanced 3D Micro-Contrast" } },
+    { id:"lens_tessar", super:"lens", brand:"Carl Zeiss", name:"Carl Zeiss Tessar", sub:"ฉายา Eagle Eye คมจัด คอนทราสต์สูง", swatch:"linear-gradient(135deg,#0284c7,#15803d,#020617)",
+      cfg:{ ev:0, contrast:0.28, sat:0.14, wbR:-0.04, wbB:0.04, hi:0.06, sh:-0.18, clarity:44, vig:16 },
+      spec:{ Optics:"Carl Zeiss Tessar (4-Element)", Signature:"Razor Sharp Eagle Eye" } },
+    { id:"lens_planar07", super:"lens", brand:"Carl Zeiss", name:"Zeiss Planar 50mm f/0.7", sub:"ตำนาน NASA / แสงเทียน ฟุ้งชวนฝัน", swatch:"linear-gradient(135deg,#f59e0b,#92400e,#09090b)",
+      cfg:{ ev:0.06, contrast:0.06, sat:0.04, wbR:0.2, wbB:-0.2, hi:-0.14, sh:-0.1, glow:56, vig:52, edgeSoft:0.65, grain:16 },
+      spec:{ Optics:"Carl Zeiss Planar 50mm f/0.7 (NASA)", Signature:"Candlelight Amber + Dreamy Halation + Soft Edges" } },
+    { id:"lens_fujinon", super:"lens", brand:"Fujinon", name:"Fujinon 50mm f/1.4", sub:"EBC Coating อุ่นนุ่ม ไฮไลต์ฟุ้งละมุน", swatch:"linear-gradient(135deg,#fbbf24,#84cc16,#334155)",
+      cfg:{ ev:0.06, contrast:0.04, sat:0.02, wbR:0.08, wbB:-0.08, tintG:0.04, hi:-0.14, sh:0.08, glow:28, vig:22 },
+      spec:{ Optics:"EBC Fujinon 50mm f/1.4", Signature:"Warm Green-Gold Coating + Soft Bloom" } },
+    { id:"lens_summilux", super:"lens", brand:"Leica", name:"Leica Summilux 50mm f/1.4", sub:"ตำนาน Leica Glow คมกลาง ฟุ้งขอบแสง", swatch:"linear-gradient(135deg,#e2b89b,#64748b,#0f172a)",
+      cfg:{ ev:0.04, contrast:0.14, sat:0, wbR:0.07, wbB:-0.03, hi:-0.12, sh:-0.12, glow:34, vig:26, clarity:18 },
+      spec:{ Optics:"Leica Summilux-M 50mm f/1.4", Signature:"Signature Leica Glow & Luxurious Falloff" } },
+    { id:"lens_fisheye", super:"lens", brand:"Nikkor", name:"Nikkor 6mm f/2.8 Fisheye", sub:"เลนส์ตาปลา 220° ปรับความโค้งได้", swatch:"linear-gradient(135deg,#0ea5e9,#334155,#000000)",
+      cfg:{ ev:0, contrast:0.18, sat:0.1, clarity:22, vig:36, fisheye:0.65, isFisheye:true },
+      spec:{ Optics:"Nikkor 6mm f/2.8 220° Fisheye", Signature:"Extreme Barrel Distortion (Full/Circular)" } },
+    { id:"lens_tamron", super:"lens", brand:"Tamron", name:"Tamron Warm Creamy", sub:"โทนอุ่นนุ่มนวล ไฮไลต์ครีมละมุน", swatch:"linear-gradient(135deg,#fde68a,#f5b895,#78716c)",
+      cfg:{ ev:0.08, contrast:-0.06, sat:0.02, wbR:0.1, wbB:-0.08, hi:-0.16, sh:0.12, glow:22, vig:14 },
+      spec:{ Optics:"Tamron Portrait Character", Signature:"Warm Creamy Highlights" } },
+    { id:"lens_minolta", super:"lens", brand:"Minolta", name:"Minolta Rokkor Colors", sub:"ตำนานสีมินอลต้า แดง-ส้มอุ่นนวล", swatch:"linear-gradient(135deg,#f97316,#dc2626,#44403c)",
+      cfg:{ ev:0.04, contrast:0.08, sat:0.1, wbR:0.1, wbB:-0.1, hi:-0.14, sh:0.06, glow:16, vig:18, hsl:{ red:[0,16,0], orange:[0,14,4], yellow:[-4,8,4] } },
+      spec:{ Optics:"Minolta MC/MD Rokkor", Signature:"Legendary Warm 80s Minolta Colors" } },
+    { id:"lens_yashica", super:"lens", brand:"Yashica", name:"Yashica Electro 70s", sub:"เรนจ์ไฟน์เดอร์ยุค 70 ตุ่นเขียวเหลือง", swatch:"linear-gradient(135deg,#ca8a04,#4d7c0f,#1c1917)",
+      cfg:{ ev:0.02, contrast:0.06, sat:-0.14, wbR:0.06, wbB:-0.12, tintG:0.07, matte:0.08, glow:20, vig:30, grain:16 },
+      spec:{ Optics:"Yashica Electro 35 (Color-Yashinon)", Signature:"70s Rangefinder Vintage Vignette" } }
+  ];
+
+  // ================= APP STATE =================
+  const STORAGE_KEYS = {
+    lang: "fl_lang_v1",
+    favs: "fl_favs_v1",
+    myRecipes: "fl_my_recipes_v1",
+    lastLook: "fl_last_look_v1"
+  };
+
+  let state = {
+    lang: localStorage.getItem(STORAGE_KEYS.lang) || "th",
+    superTab: "camera",
+    brand: "Canon",
+    presetId: "canon_portrait",
+    intensity: 100,
+    exposure: 0,      // -150..150 -> -1.5..1.5
+    grain: 0,         // 0..100
+    optSlider: 0,     // 0..100 (glow/vig or fisheye curve)
+    bwFilter: "STD",  // STD | Ye | R | G
+    fisheyeMode: "full", // full | circular
+    autoEnhance: false,
+    filmBorder: false,
+    isComparing: false,
+    favs: JSON.parse(localStorage.getItem(STORAGE_KEYS.favs) || "[]"),
+    myRecipes: JSON.parse(localStorage.getItem(STORAGE_KEYS.myRecipes) || "[]"),
+    // Batch Queue
+    queue: [], // [{ id, name, img, thumbUrl }]
+    activeQueueIdx: -1,
+    activeSample: "portrait"
+  };
+
+  // Restore last look
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.lastLook) || "null");
+    if (saved && PRESETS.some(p => p.id === saved.presetId)) {
+      Object.assign(state, saved);
+    }
+  } catch (e) {}
+
+  // ================= DOM REFS =================
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("previewCanvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let sourceImage = null;       // Full-res HTMLImageElement or HTMLCanvasElement
+  let previewSourceCanvas = document.createElement("canvas"); // Downscaled for 60fps preview
+  let renderPending = false;
+
+  // ================= PROCEDURAL SAMPLE IMAGES =================
+  function createSampleCanvas(type) {
+    const c = document.createElement("canvas");
+    c.width = 960; c.height = 680;
+    const g = c.getContext("2d");
+
+    if (type === "portrait") {
+      // Soft warm daylight portrait studio scene
+      const bg = g.createLinearGradient(0, 0, 960, 680);
+      bg.addColorStop(0, "#d6e4f0"); bg.addColorStop(0.55, "#e8dfd5"); bg.addColorStop(1, "#c5b4a2");
+      g.fillStyle = bg; g.fillRect(0, 0, 960, 680);
+      // Foliage bokeh in background
+      const bokeh = [
+        [140,140,90,"rgba(76,130,88,0.28)"], [820,170,110,"rgba(62,118,75,0.25)"],
+        [740,420,85,"rgba(245,195,120,0.32)"], [210,460,95,"rgba(255,240,210,0.35)"]
+      ];
+      bokeh.forEach(([x,y,r,col]) => { g.fillStyle = col; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); });
+      // Shoulders / clothing
+      g.fillStyle = "#334155";
+      g.beginPath(); g.ellipse(480, 700, 250, 210, 0, Math.PI, 0); g.fill();
+      // Neck
+      g.fillStyle = "#e0ac8c"; g.fillRect(438, 420, 84, 95);
+      // Hair back
+      g.fillStyle = "#2b1d17";
+      g.beginPath(); g.ellipse(480, 285, 148, 175, 0, 0, Math.PI*2); g.fill();
+      // Face (natural skin tone gradient)
+      const faceGrad = g.createRadialGradient(455, 275, 20, 480, 300, 145);
+      faceGrad.addColorStop(0, "#f6d0b6"); faceGrad.addColorStop(0.7, "#e5b090"); faceGrad.addColorStop(1, "#c98e6e");
+      g.fillStyle = faceGrad;
+      g.beginPath(); g.ellipse(480, 305, 114, 142, 0, 0, Math.PI*2); g.fill();
+      // Cheek blush
+      g.fillStyle = "rgba(225,115,110,0.16)";
+      g.beginPath(); g.ellipse(425, 330, 28, 18, 0, 0, Math.PI*2); g.fill();
+      g.beginPath(); g.ellipse(535, 330, 28, 18, 0, 0, Math.PI*2); g.fill();
+      // Eyes, brows, lips
+      g.fillStyle = "#291d18";
+      g.beginPath(); g.ellipse(435, 290, 12, 7, 0, 0, Math.PI*2); g.fill();
+      g.beginPath(); g.ellipse(525, 290, 12, 7, 0, 0, Math.PI*2); g.fill();
+      g.fillStyle = "#fff";
+      g.beginPath(); g.arc(432, 288, 3, 0, Math.PI*2); g.fill();
+      g.beginPath(); g.arc(522, 288, 3, 0, Math.PI*2); g.fill();
+      g.fillStyle = "#c96a6a";
+      g.beginPath(); g.ellipse(480, 378, 28, 11, 0, 0, Math.PI*2); g.fill();
+      // Sun rim light
+      const sun = g.createRadialGradient(160, 90, 10, 160, 90, 320);
+      sun.addColorStop(0, "rgba(255,248,225,0.65)"); sun.addColorStop(1, "rgba(255,248,225,0)");
+      g.fillStyle = sun; g.fillRect(0, 0, 960, 680);
+    } else if (type === "landscape") {
+      // Mountain, blue sky, lake & pine trees
+      const sky = g.createLinearGradient(0, 0, 0, 380);
+      sky.addColorStop(0, "#1d63b8"); sky.addColorStop(0.55, "#5ea8e6"); sky.addColorStop(1, "#f7d49c");
+      g.fillStyle = sky; g.fillRect(0, 0, 960, 380);
+      // Sun
+      const sun = g.createRadialGradient(730, 130, 15, 730, 130, 180);
+      sun.addColorStop(0, "#fffbeb"); sun.addColorStop(0.3, "rgba(254,215,130,0.6)"); sun.addColorStop(1, "rgba(254,215,130,0)");
+      g.fillStyle = sun; g.fillRect(0, 0, 960, 380);
+      // Distant mountains
+      g.fillStyle = "#486581";
+      g.beginPath(); g.moveTo(0, 360); g.lineTo(180, 190); g.lineTo(360, 310); g.lineTo(570, 150); g.lineTo(790, 290); g.lineTo(960, 210); g.lineTo(960, 390); g.lineTo(0, 390); g.fill();
+      // Mid mountains (green)
+      g.fillStyle = "#2d5a3c";
+      g.beginPath(); g.moveTo(0, 420); g.lineTo(240, 260); g.lineTo(480, 390); g.lineTo(710, 270); g.lineTo(960, 380); g.lineTo(960, 460); g.lineTo(0, 460); g.fill();
+      // Lake
+      const lake = g.createLinearGradient(0, 400, 0, 680);
+      lake.addColorStop(0, "#3b82b6"); lake.addColorStop(0.5, "#235789"); lake.addColorStop(1, "#163554");
+      g.fillStyle = lake; g.fillRect(0, 400, 960, 280);
+      // Golden reflection
+      g.fillStyle = "rgba(252,211,120,0.3)";
+      for (let i = 0; i < 18; i++) {
+        g.fillRect(640 - i*4, 415 + i*13, 180 - i*6, 4);
+      }
+      // Foreground meadow & wildflowers
+      g.fillStyle = "#1f4d2e";
+      g.beginPath(); g.moveTo(0, 560); g.quadraticCurveTo(320, 500, 560, 680); g.lineTo(0, 680); g.fill();
+      ["#ef4444","#facc15","#f97316","#ec4899"].forEach((col, idx) => {
+        g.fillStyle = col;
+        for (let k = 0; k < 12; k++) {
+          g.beginPath(); g.arc(40 + ((k*37 + idx*29) % 380), 575 + ((k*19 + idx*17) % 90), 5, 0, Math.PI*2); g.fill();
+        }
+      });
+    } else {
+      // Night Street Neon
+      const night = g.createLinearGradient(0, 0, 0, 680);
+      night.addColorStop(0, "#0b132b"); night.addColorStop(0.6, "#1c2541"); night.addColorStop(1, "#0f172a");
+      g.fillStyle = night; g.fillRect(0, 0, 960, 680);
+      // Buildings
+      [[40,120,170,400,"#151c2e"],[230,80,190,440,"#1b2438"],[540,100,180,420,"#161e30"],[740,140,190,380,"#1e273d"]].forEach(([x,y,w,h,col]) => {
+        g.fillStyle = col; g.fillRect(x,y,w,h);
+      });
+      // Neon signs
+      const neons = [
+        [80,220,110,44,"#ef4444"], [265,180,120,48,"#06b6d4"],
+        [575,200,115,44,"#f59e0b"], [770,250,120,46,"#ec4899"]
+      ];
+      neons.forEach(([x,y,w,h,col]) => {
+        g.save(); g.shadowColor = col; g.shadowBlur = 35;
+        g.fillStyle = col; g.fillRect(x,y,w,h);
+        g.fillStyle = "#ffffff"; g.fillRect(x+14,y+16,w-28,12);
+        g.restore();
+      });
+      // Wet road & reflections
+      g.fillStyle = "#0b0f19"; g.fillRect(0, 500, 960, 180);
+      neons.forEach(([x,y,w,h,col]) => {
+        const ref = g.createLinearGradient(0, 500, 0, 670);
+        ref.addColorStop(0, col); ref.addColorStop(1, "rgba(0,0,0,0)");
+        g.globalAlpha = 0.35; g.fillStyle = ref; g.fillRect(x, 510, w, 150); g.globalAlpha = 1;
+      });
+      // Street lamp
+      const lamp = g.createRadialGradient(480, 160, 10, 480, 160, 160);
+      lamp.addColorStop(0, "#fff7ed"); lamp.addColorStop(0.25, "rgba(251,146,60,0.45)"); lamp.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = lamp; g.fillRect(300, 0, 360, 340);
+    }
+    return c;
+  }
+
+  function setSourceImage(img) {
+    sourceImage = img;
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    $("resInfo").textContent = `${w} × ${h} px`;
+    // Build preview downscaled canvas (max 900px) for fast real-time sliders
+    const maxDim = 880;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    previewSourceCanvas.width = Math.max(1, Math.round(w * scale));
+    previewSourceCanvas.height = Math.max(1, Math.round(h * scale));
+    const pctx = previewSourceCanvas.getContext("2d");
+    pctx.drawImage(img, 0, 0, previewSourceCanvas.width, previewSourceCanvas.height);
+    scheduleRender();
+  }
+
+  // ================= COLOR SCIENCE ENGINE =================
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (max === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return [h * 360, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    let r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1; if (t > 1) t -= 1;
+        if (t < 1/6) return p + (q - p) * 6 * t;
+        if (t < 1/2) return q;
+        if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+        return p;
+      };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r = hue2rgb(p, q, h + 1/3);
+      g = hue2rgb(p, q, h);
+      b = hue2rgb(p, q, h - 1/3);
+    }
+    return [r * 255, g * 255, b * 255];
+  }
+
+  function clamp(v, lo = 0, hi = 255) { return v < lo ? lo : v > hi ? hi : v; }
+
+  // Core renderer usable for both Preview and Full-Res Export
+  function renderToCanvas(srcCanvasOrImg, targetCanvas, options) {
+    const preset = PRESETS.find(p => p.id === options.presetId) || PRESETS[0];
+    const cfg = preset.cfg || {};
+    const sw = srcCanvasOrImg.naturalWidth || srcCanvasOrImg.width;
+    const sh = srcCanvasOrImg.naturalHeight || srcCanvasOrImg.height;
+
+    const addBorder = !!options.filmBorder && !options.isComparing;
+    const borderPad = addBorder ? Math.round(Math.max(sw, sh) * 0.045) : 0;
+    const bottomPad = addBorder ? Math.round(Math.max(sw, sh) * 0.105) : 0;
+
+    targetCanvas.width = sw + borderPad * 2;
+    targetCanvas.height = sh + borderPad + bottomPad;
+    const tctx = targetCanvas.getContext("2d", { willReadFrequently: true });
+
+    if (addBorder) {
+      tctx.fillStyle = "#f8f7f4";
+      tctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+    }
+
+    // Work on an offscreen canvas matching image size
+    const work = document.createElement("canvas");
+    work.width = sw; work.height = sh;
+    const wctx = work.getContext("2d", { willReadFrequently: true });
+    wctx.drawImage(srcCanvasOrImg, 0, 0, sw, sh);
+
+    if (options.isComparing) {
+      tctx.drawImage(work, borderPad, borderPad);
+      return;
+    }
+
+    const intensity = (options.intensity ?? 100) / 100;
+    const imgData = wctx.getImageData(0, 0, sw, sh);
+    const data = imgData.data;
+
+    // Combine preset + user sliders
+    const ev = (cfg.ev || 0) * intensity + (options.exposure || 0) / 100;
+    const evMult = Math.pow(2, ev * 0.7);
+    let contrast = (cfg.contrast || 0) * intensity;
+    let sat = (cfg.sat || 0) * intensity;
+    const wbR = (cfg.wbR || 0) * intensity;
+    const wbB = (cfg.wbB || 0) * intensity;
+    const tintG = (cfg.tintG || 0) * intensity;
+    const hi = (cfg.hi || 0) * intensity;
+    const shAdj = (cfg.sh || 0) * intensity;
+    const matte = (cfg.matte || 0) * intensity;
+    let clarity = (cfg.clarity || 0) * intensity;
+
+    // Auto Enhance contextual behavior (Canon = skin smooth/bright, Nikon/Lens = clarity/pop)
+    if (options.autoEnhance) {
+      if (preset.brand === "Canon") { sat += 0.04; contrast -= 0.04; }
+      else { clarity += 18; contrast += 0.08; sat += 0.06; }
+    }
+
+    const cFactor = (1 + contrast);
+    const isBW = !!cfg.bw;
+    const bwFilter = cfg.supportsBwFilter ? (options.bwFilter || "STD") : (cfg.bwFilter || "STD");
+    const sepia = (cfg.sepia || 0) * intensity;
+    const hslMap = cfg.hsl || null;
+    const grainAmt = Math.min(100, ((cfg.grain || 0) * intensity) + (options.grain || 0));
+
+    // B&W channel weights
+    let bwR = 0.299, bwG = 0.587, bwB = 0.114;
+    if (bwFilter === "Ye") { bwR = 0.42; bwG = 0.52; bwB = 0.06; }
+    else if (bwFilter === "R") { bwR = 0.72; bwG = 0.24; bwB = 0.04; }
+    else if (bwFilter === "G") { bwR = 0.18; bwG = 0.72; bwB = 0.10; }
+
+    // Pixel pass
+    for (let i = 0; i < data.length; i += 4) {
+      const or = data[i], og = data[i+1], ob = data[i+2];
+      let r = or * evMult, g = og * evMult, b = ob * evMult;
+
+      // White balance & tint
+      r *= (1 + wbR * 0.42);
+      b *= (1 + wbB * 0.42);
+      g *= (1 + tintG * 0.35);
+
+      // Highlights & Shadows tone curve
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (hi !== 0 && lum > 0.5) {
+        const w = (lum - 0.5) * 2;
+        const delta = hi * 75 * w * w;
+        r += delta; g += delta; b += delta;
+      }
+      if (shAdj !== 0 && lum < 0.5) {
+        const w = (0.5 - lum) * 2;
+        const delta = shAdj * 70 * w * w;
+        r += delta; g += delta; b += delta;
+      }
+
+      // Contrast
+      r = (r - 128) * cFactor + 128;
+      g = (g - 128) * cFactor + 128;
+      b = (b - 128) * cFactor + 128;
+
+      // Matte black lift
+      if (matte > 0) {
+        const lift = matte * 48;
+        r = r * (1 - matte * 0.15) + lift;
+        g = g * (1 - matte * 0.15) + lift;
+        b = b * (1 - matte * 0.15) + lift;
+      }
+
+      r = clamp(r); g = clamp(g); b = clamp(b);
+
+      // Layer 2: 8-channel HSL (only compute if preset uses HSL or global sat != 0)
+      if (!isBW && (hslMap || sat !== 0)) {
+        let [H, S, L] = rgbToHsl(r, g, b);
+        S = Math.max(0, Math.min(1, S * (1 + sat)));
+        if (hslMap && S > 0.04) {
+          // 8 color centers: red(0/360), orange(30), yellow(60), green(120), cyan(180), blue(230), purple(280), magenta(325)
+          const bands = [
+            ["red", 0, 28], ["orange", 30, 25], ["yellow", 60, 28], ["green", 120, 42],
+            ["cyan", 180, 32], ["blue", 230, 38], ["purple", 280, 32], ["magenta", 325, 32]
+          ];
+          let dH = 0, dS = 0, dL = 0;
+          for (let k = 0; k < bands.length; k++) {
+            const adj = hslMap[bands[k][0]];
+            if (!adj) continue;
+            let dist = Math.abs(H - bands[k][1]);
+            if (dist > 180) dist = 360 - dist;
+            const radius = bands[k][2];
+            if (dist < radius) {
+              const weight = (1 - dist / radius) * intensity;
+              dH += adj[0] * weight;
+              dS += (adj[1] / 100) * weight;
+              dL += (adj[2] / 100) * weight;
+            }
+          }
+          H += dH * 0.7;
+          S = Math.max(0, Math.min(1, S * (1 + dS)));
+          L = Math.max(0, Math.min(1, L + dL * 0.25));
+        }
+        [r, g, b] = hslToRgb(H, S, L);
+      }
+
+      // B&W / Sepia
+      if (isBW) {
+        const gray = clamp(r * bwR + g * bwG + b * bwB);
+        if (sepia > 0) {
+          r = clamp(gray * (1 + 0.16 * sepia) + 14 * sepia);
+          g = clamp(gray * (1 + 0.02 * sepia) + 4 * sepia);
+          b = clamp(gray * (1 - 0.22 * sepia));
+        } else {
+          r = g = b = gray;
+        }
+      }
+
+      // Organic luminance-weighted Film Grain
+      if (grainAmt > 0) {
+        const lNorm = (r + g + b) / 765;
+        const shadowWeight = 1.25 - lNorm * 0.55;
+        const noise = (Math.random() - 0.5) * grainAmt * 0.95 * shadowWeight;
+        r = clamp(r + noise);
+        g = clamp(g + noise);
+        b = clamp(b + noise);
+      }
+
+      // Blend with intensity for B&W
+      if (isBW && intensity < 1) {
+        r = or + (r - or) * intensity;
+        g = og + (g - og) * intensity;
+        b = ob + (b - ob) * intensity;
+      }
+
+      data[i] = r; data[i+1] = g; data[i+2] = b;
+    }
+
+    wctx.putImageData(imgData, 0, 0);
+
+    // Layer 3A: Fisheye Barrel Distortion (Nikkor 6mm f/2.8)
+    const fisheyeAmt = cfg.isFisheye ? Math.max(0, (options.optSlider / 100)) : 0;
+    if (cfg.isFisheye && fisheyeAmt > 0.02) {
+      const srcData = wctx.getImageData(0, 0, sw, sh);
+      const dstData = wctx.createImageData(sw, sh);
+      const s = srcData.data, d = dstData.data;
+      const cx = sw / 2, cy = sh / 2;
+      const maxR = options.fisheyeMode === "circular" ? Math.min(cx, cy) : Math.hypot(cx, cy);
+      const strength = fisheyeAmt * 1.45;
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          const dx = (x - cx) / maxR;
+          const dy = (y - cy) / maxR;
+          const r = Math.hypot(dx, dy);
+          const idx = (y * sw + x) * 4;
+          if (options.fisheyeMode === "circular" && r > 1.0) {
+            d[idx] = d[idx+1] = d[idx+2] = 0; d[idx+3] = 255;
+            continue;
+          }
+          const nr = r > 0 ? Math.pow(r, 1 + strength) / r : 1;
+          const sx = Math.round(cx + dx * nr * maxR);
+          const sy = Math.round(cy + dy * nr * maxR);
+          if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
+            const sIdx = (sy * sw + sx) * 4;
+            d[idx] = s[sIdx]; d[idx+1] = s[sIdx+1]; d[idx+2] = s[sIdx+2]; d[idx+3] = 255;
+          } else {
+            d[idx] = d[idx+1] = d[idx+2] = 0; d[idx+3] = 255;
+          }
+        }
+      }
+      wctx.putImageData(dstData, 0, 0);
+    }
+
+    // Layer 3B: Soft Highlight Glow / Halation / Skin Glow
+    const glowAmt = cfg.isFisheye ? 0 : Math.min(100, ((cfg.glow || 0) * intensity) + (options.optSlider * 0.75) + (options.autoEnhance && preset.brand === "Canon" ? 16 : 0));
+    if (glowAmt > 2) {
+      const glowCanvas = document.createElement("canvas");
+      glowCanvas.width = Math.max(1, Math.round(sw / 4));
+      glowCanvas.height = Math.max(1, Math.round(sh / 4));
+      const gctx = glowCanvas.getContext("2d");
+      gctx.filter = `blur(${Math.max(4, Math.round(sw * 0.012))}px) brightness(1.1)`;
+      gctx.drawImage(work, 0, 0, glowCanvas.width, glowCanvas.height);
+      wctx.save();
+      wctx.globalCompositeOperation = "screen";
+      wctx.globalAlpha = Math.min(0.55, glowAmt / 150);
+      wctx.drawImage(glowCanvas, 0, 0, sw, sh);
+      wctx.restore();
+    }
+
+    // Layer 3C: Edge Softness (for Planar 50mm f/0.7)
+    if (cfg.edgeSoft && intensity > 0.1) {
+      const blurCanvas = document.createElement("canvas");
+      blurCanvas.width = Math.max(1, Math.round(sw / 3));
+      blurCanvas.height = Math.max(1, Math.round(sh / 3));
+      const bctx = blurCanvas.getContext("2d");
+      bctx.filter = `blur(${Math.max(3, Math.round(sw * 0.008))}px)`;
+      bctx.drawImage(work, 0, 0, blurCanvas.width, blurCanvas.height);
+      wctx.save();
+      wctx.globalAlpha = cfg.edgeSoft * intensity * 0.45;
+      wctx.drawImage(blurCanvas, 0, 0, sw, sh);
+      wctx.restore();
+    }
+
+    // Layer 3D: Micro-Contrast / Clarity (subtle overlay unsharp)
+    if (clarity > 4) {
+      wctx.save();
+      wctx.globalCompositeOperation = "overlay";
+      wctx.globalAlpha = Math.min(0.24, clarity / 180);
+      wctx.drawImage(work, 0, 0, sw, sh);
+      wctx.restore();
+    }
+
+    // Layer 3E: Natural Vignette
+    const vigAmt = cfg.isFisheye ? (cfg.vig || 25) : Math.min(100, ((cfg.vig || 0) * intensity) + (options.optSlider * 0.55));
+    if (vigAmt > 2) {
+      const grad = wctx.createRadialGradient(sw/2, sh/2, Math.min(sw, sh) * 0.3, sw/2, sh/2, Math.hypot(sw, sh) * 0.55);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(1, `rgba(0,0,0,${Math.min(0.75, vigAmt / 115)})`);
+      wctx.fillStyle = grad;
+      wctx.fillRect(0, 0, sw, sh);
+    }
+
+    // Composite onto target canvas
+    tctx.drawImage(work, borderPad, borderPad);
+
+    // Draw Film Border caption
+    if (addBorder) {
+      const fontSize = Math.max(12, Math.round(Math.max(sw, sh) * 0.022));
+      tctx.fillStyle = "#1e293b";
+      tctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      tctx.textAlign = "center";
+      tctx.textBaseline = "middle";
+      const label = `SHOT ON ${preset.name.toUpperCase()}`;
+      tctx.fillText(label, targetCanvas.width / 2, sh + borderPad + bottomPad * 0.52);
+    }
+  }
+
+  function scheduleRender() {
+    if (renderPending || !sourceImage) return;
+    renderPending = true;
+    requestAnimationFrame(() => {
+      renderPending = false;
+      renderToCanvas(previewSourceCanvas, canvas, state);
+    });
+  }
+
+  // ================= PERSISTENCE =================
+  function saveLastLook() {
+    const snap = {
+      superTab: state.superTab, brand: state.brand, presetId: state.presetId,
+      intensity: state.intensity, exposure: state.exposure, grain: state.grain,
+      optSlider: state.optSlider, bwFilter: state.bwFilter, fisheyeMode: state.fisheyeMode,
+      autoEnhance: state.autoEnhance, filmBorder: state.filmBorder
+    };
+    localStorage.setItem(STORAGE_KEYS.lastLook, JSON.stringify(snap));
+  }
+
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  // ================= UI RENDERERS =================
+  function applyI18n() {
+    const dict = I18N[state.lang];
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.getAttribute("data-i18n");
+      if (dict[k]) el.textContent = dict[k];
+    });
+    $("btnLang").textContent = state.lang.toUpperCase();
+    updateContextUI();
+    renderPresets();
+  }
+
+  function getBrandsForSuper(superTab) {
+    const list = [];
+    PRESETS.forEach(p => {
+      if (p.super === superTab && !list.includes(p.brand)) list.push(p.brand);
+    });
+    return list;
+  }
+
+  function renderBrands() {
+    const bar = $("brandBar");
+    if (state.superTab === "my" || state.superTab === "fav") {
+      bar.style.display = "none";
+      return;
+    }
+    bar.style.display = "flex";
+    const brands = getBrandsForSuper(state.superTab);
+    if (!brands.includes(state.brand)) state.brand = brands[0];
+    bar.innerHTML = brands.map(b =>
+      `<button class="brand-pill ${b === state.brand ? "active" : ""}" data-brand="${b}">${b}</button>`
+    ).join("");
+    bar.querySelectorAll(".brand-pill").forEach(btn => {
+      btn.onclick = () => {
+        state.brand = btn.dataset.brand;
+        renderBrands();
+        renderPresets();
+      };
+    });
+  }
+
+  function updateContextUI() {
+    const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
+    const cfg = preset.cfg || {};
+    const bar = $("contextBar");
+    const pills = $("contextPills");
+    const dict = I18N[state.lang];
+
+    if (cfg.supportsBwFilter) {
+      bar.classList.add("show");
+      $("contextLabel").textContent = "B&W Filter:";
+      pills.innerHTML = ["STD", "Ye", "R", "G"].map(f =>
+        `<button class="ctx-pill ${state.bwFilter === f ? "active" : ""}" data-bw="${f}">${f}</button>`
+      ).join("");
+      pills.querySelectorAll(".ctx-pill").forEach(b => {
+        b.onclick = () => { state.bwFilter = b.dataset.bw; updateContextUI(); saveLastLook(); scheduleRender(); };
+      });
+    } else if (cfg.isFisheye) {
+      bar.classList.add("show");
+      $("contextLabel").textContent = "Fisheye:";
+      pills.innerHTML = [
+        ["full", "Full-Frame"], ["circular", "Circular 220°"]
+      ].map(([m, lbl]) =>
+        `<button class="ctx-pill ${state.fisheyeMode === m ? "active" : ""}" data-fm="${m}">${lbl}</button>`
+      ).join("");
+      pills.querySelectorAll(".ctx-pill").forEach(b => {
+        b.onclick = () => { state.fisheyeMode = b.dataset.fm; updateContextUI(); saveLastLook(); scheduleRender(); };
+      });
+    } else {
+      bar.classList.remove("show");
+    }
+
+    $("optSliderLabel").textContent = cfg.isFisheye ? dict.fisheyeCurve : dict.glow;
+    $("activePresetLabel").textContent = preset.name;
+    $("btnAutoEnhance").classList.toggle("btn-active", state.autoEnhance);
+    $("btnBorder").classList.toggle("btn-active", state.filmBorder);
+  }
+
+  function syncSlidersFromState() {
+    $("slIntensity").value = state.intensity;
+    $("valIntensity").textContent = `${state.intensity}%`;
+    $("slExposure").value = state.exposure;
+    $("valExposure").textContent = (state.exposure / 100).toFixed(1);
+    $("slGrain").value = state.grain;
+    $("valGrain").textContent = `${state.grain}%`;
+    $("slOpt").value = state.optSlider;
+    $("valOpt").textContent = `${state.optSlider}%`;
+  }
+
+  function selectPreset(id) {
+    const p = PRESETS.find(x => x.id === id);
+    if (!p) return;
+    state.presetId = id;
+    if (p.cfg.isFisheye && state.optSlider === 0) state.optSlider = 65;
+    if (!p.cfg.isFisheye && state.optSlider === 65) state.optSlider = 0;
+    syncSlidersFromState();
+    updateContextUI();
+    renderPresets();
+    saveLastLook();
+    scheduleRender();
+  }
+
+  function renderPresets() {
+    const area = $("presetsArea");
+    const dict = I18N[state.lang];
+
+    if (state.superTab === "my") {
+      if (!state.myRecipes.length) {
+        area.innerHTML = `<div class="empty-state">${dict.emptyMy}</div>`;
+        return;
+      }
+      area.innerHTML = state.myRecipes.map((r, idx) => {
+        const base = PRESETS.find(p => p.id === r.presetId) || PRESETS[0];
+        return `
+          <div class="preset-card" data-myidx="${idx}">
+            <div class="preset-swatch" style="background:${base.swatch}"></div>
+            <div class="preset-name">${r.name}</div>
+            <div class="preset-sub">${base.name} • ${r.intensity}%</div>
+            <button class="del-recipe-btn" data-del="${idx}" title="Delete">✕</button>
+          </div>
+        `;
+      }).join("");
+      area.querySelectorAll(".preset-card").forEach(card => {
+        card.onclick = (e) => {
+          if (e.target.dataset.del !== undefined) return;
+          const r = state.myRecipes[Number(card.dataset.myidx)];
+          Object.assign(state, {
+            presetId: r.presetId, intensity: r.intensity, exposure: r.exposure,
+            grain: r.grain, optSlider: r.optSlider, bwFilter: r.bwFilter,
+            fisheyeMode: r.fisheyeMode, autoEnhance: r.autoEnhance, filmBorder: r.filmBorder
+          });
+          syncSlidersFromState(); updateContextUI(); saveLastLook(); scheduleRender();
+          showToast(r.name);
+        };
+      });
+      area.querySelectorAll(".del-recipe-btn").forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          state.myRecipes.splice(Number(btn.dataset.del), 1);
+          localStorage.setItem(STORAGE_KEYS.myRecipes, JSON.stringify(state.myRecipes));
+          renderPresets();
+          showToast(dict.deletedToast);
+        };
+      });
+      return;
+    }
+
+    let list = [];
+    if (state.superTab === "fav") {
+      list = PRESETS.filter(p => state.favs.includes(p.id));
+      if (!list.length) {
+        area.innerHTML = `<div class="empty-state">${dict.emptyFav}</div>`;
+        return;
+      }
+    } else {
+      list = PRESETS.filter(p => p.super === state.superTab && p.brand === state.brand);
+    }
+
+    area.innerHTML = list.map(p => {
+      const starred = state.favs.includes(p.id);
+      return `
+        <div class="preset-card ${p.id === state.presetId ? "active" : ""}" data-pid="${p.id}">
+          <div class="preset-swatch" style="background:${p.swatch}"></div>
+          <div class="preset-name">${p.name}</div>
+          <div class="preset-sub">${p.sub}</div>
+          <button class="fav-btn ${starred ? "starred" : ""}" data-fav="${p.id}">★</button>
+        </div>
+      `;
+    }).join("");
+
+    area.querySelectorAll(".preset-card").forEach(card => {
+      card.onclick = (e) => {
+        if (e.target.dataset.fav) return;
+        selectPreset(card.dataset.pid);
+      };
+    });
+    area.querySelectorAll(".fav-btn").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const pid = btn.dataset.fav;
+        const idx = state.favs.indexOf(pid);
+        if (idx >= 0) state.favs.splice(idx, 1); else state.favs.push(pid);
+        localStorage.setItem(STORAGE_KEYS.favs, JSON.stringify(state.favs));
+        renderPresets();
+      };
+    });
+  }
+
+  // ================= BATCH QUEUE =================
+  function renderQueue() {
+    const qc = $("queueContainer");
+    const div = $("queueDivider");
+    if (!state.queue.length) {
+      qc.innerHTML = "";
+      div.style.display = "none";
+      return;
+    }
+    div.style.display = "block";
+    qc.innerHTML = state.queue.map((item, idx) => `
+      <div class="queue-thumb ${idx === state.activeQueueIdx ? "active" : ""}" data-qidx="${idx}" title="${item.name}">
+        <img src="${item.thumbUrl}" alt="" />
+        <button class="queue-remove" data-qrm="${idx}">✕</button>
+      </div>
+    `).join("");
+
+    qc.querySelectorAll(".queue-thumb").forEach(el => {
+      el.onclick = (e) => {
+        if (e.target.dataset.qrm !== undefined) return;
+        const i = Number(el.dataset.qidx);
+        state.activeQueueIdx = i;
+        document.querySelectorAll(".sample-chip").forEach(c => c.classList.remove("active"));
+        setSourceImage(state.queue[i].img);
+        renderQueue();
+      };
+    });
+    qc.querySelectorAll(".queue-remove").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const i = Number(btn.dataset.qrm);
+        URL.revokeObjectURL(state.queue[i].thumbUrl);
+        state.queue.splice(i, 1);
+        if (!state.queue.length) {
+          state.activeQueueIdx = -1;
+          loadSample(state.activeSample);
+        } else {
+          state.activeQueueIdx = Math.min(state.activeQueueIdx, state.queue.length - 1);
+          setSourceImage(state.queue[state.activeQueueIdx].img);
+        }
+        renderQueue();
+      };
+    });
+  }
+
+  function handleFiles(fileList) {
+    const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+    if (!files.length) return;
+    let loaded = 0;
+    const firstNewIdx = state.queue.length;
+    files.forEach(file => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        state.queue.push({ name: file.name, img, thumbUrl: url });
+        loaded++;
+        if (loaded === files.length) {
+          state.activeQueueIdx = firstNewIdx;
+          document.querySelectorAll(".sample-chip").forEach(c => c.classList.remove("active"));
+          setSourceImage(state.queue[state.activeQueueIdx].img);
+          renderQueue();
+        }
+      };
+      img.src = url;
+    });
+  }
+
+  function loadSample(name) {
+    state.activeSample = name;
+    state.activeQueueIdx = -1;
+    document.querySelectorAll(".sample-chip").forEach(c => c.classList.toggle("active", c.dataset.sample === name));
+    renderQueue();
+    setSourceImage(createSampleCanvas(name));
+  }
+
+  // ================= EVENT LISTENERS =================
+  $("superTabs").querySelectorAll(".super-tab").forEach(tab => {
+    tab.onclick = () => {
+      state.superTab = tab.dataset.super;
+      $("superTabs").querySelectorAll(".super-tab").forEach(t => t.classList.toggle("active", t === tab));
+      renderBrands();
+      renderPresets();
+    };
+  });
+
+  $("btnImport").onclick = () => $("fileInput").click();
+  $("fileInput").onchange = (e) => { handleFiles(e.target.files); e.target.value = ""; };
+
+  // Drag & Drop
+  const drop = $("stageDrop");
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("dragover"); };
+  drop.ondragleave = () => drop.classList.remove("dragover");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("dragover"); handleFiles(e.dataTransfer.files); };
+
+  // Sample buttons
+  document.querySelectorAll(".sample-chip").forEach(chip => {
+    chip.onclick = () => loadSample(chip.dataset.sample);
+  });
+
+  // Sliders
+  $("slIntensity").oninput = (e) => { state.intensity = +e.target.value; $("valIntensity").textContent = `${state.intensity}%`; saveLastLook(); scheduleRender(); };
+  $("slExposure").oninput = (e) => { state.exposure = +e.target.value; $("valExposure").textContent = (state.exposure/100).toFixed(1); saveLastLook(); scheduleRender(); };
+  $("slGrain").oninput = (e) => { state.grain = +e.target.value; $("valGrain").textContent = `${state.grain}%`; saveLastLook(); scheduleRender(); };
+  $("slOpt").oninput = (e) => { state.optSlider = +e.target.value; $("valOpt").textContent = `${state.optSlider}%`; saveLastLook(); scheduleRender(); };
+
+  // Toggles
+  $("btnAutoEnhance").onclick = () => { state.autoEnhance = !state.autoEnhance; updateContextUI(); saveLastLook(); scheduleRender(); };
+  $("btnBorder").onclick = () => { state.filmBorder = !state.filmBorder; updateContextUI(); saveLastLook(); scheduleRender(); };
+  $("btnReset").onclick = () => {
+    state.intensity = 100; state.exposure = 0; state.grain = 0; state.optSlider = 0;
+    state.autoEnhance = false; state.filmBorder = false; state.bwFilter = "STD";
+    syncSlidersFromState(); updateContextUI(); saveLastLook(); scheduleRender();
+  };
+
+  // Hold to compare (button + canvas press)
+  const startCompare = (e) => { e.preventDefault(); state.isComparing = true; $("compareBadge").classList.add("show"); scheduleRender(); };
+  const endCompare = () => { if (!state.isComparing) return; state.isComparing = false; $("compareBadge").classList.remove("show"); scheduleRender(); };
+  [$("btnCompare"), canvas].forEach(el => {
+    el.addEventListener("mousedown", startCompare);
+    el.addEventListener("touchstart", startCompare, { passive: false });
+  });
+  window.addEventListener("mouseup", endCompare);
+  window.addEventListener("touchend", endCompare);
+  window.addEventListener("touchcancel", endCompare);
+
+  // Language toggle
+  $("btnLang").onclick = () => {
+    state.lang = state.lang === "th" ? "en" : "th";
+    localStorage.setItem(STORAGE_KEYS.lang, state.lang);
+    applyI18n();
+  };
+
+  // Modals close
+  document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.onclick = () => $(btn.dataset.close).classList.remove("show");
+  });
+  document.querySelectorAll(".modal-backdrop").forEach(bg => {
+    bg.onclick = (e) => { if (e.target === bg) bg.classList.remove("show"); };
+  });
+
+  // Info Modal
+  $("btnInfo").onclick = () => {
+    const p = PRESETS.find(x => x.id === state.presetId) || PRESETS[0];
+    $("infoTitle").textContent = p.name;
+    $("infoDesc").textContent = `${p.brand} — ${p.sub}`;
+    const rows = Object.entries(p.spec || {}).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+    $("infoTable").innerHTML = rows;
+    $("infoModal").classList.add("show");
+  };
+
+  // Save My Recipe Modal
+  $("btnSaveRecipe").onclick = () => {
+    const p = PRESETS.find(x => x.id === state.presetId) || PRESETS[0];
+    $("recipeNameInput").value = "";
+    $("saveSummary").textContent = `${p.name} • Intensity ${state.intensity}% • EV ${(state.exposure/100).toFixed(1)} • Grain ${state.grain}%`;
+    $("saveModal").classList.add("show");
+    setTimeout(() => $("recipeNameInput").focus(), 100);
+  };
+  $("btnConfirmSave").onclick = () => {
+    const name = $("recipeNameInput").value.trim();
+    if (!name) return;
+    state.myRecipes.unshift({
+      name, presetId: state.presetId, intensity: state.intensity, exposure: state.exposure,
+      grain: state.grain, optSlider: state.optSlider, bwFilter: state.bwFilter,
+      fisheyeMode: state.fisheyeMode, autoEnhance: state.autoEnhance, filmBorder: state.filmBorder
+    });
+    localStorage.setItem(STORAGE_KEYS.myRecipes, JSON.stringify(state.myRecipes));
+    $("saveModal").classList.remove("show");
+    if (state.superTab === "my") renderPresets();
+    showToast(I18N[state.lang].savedToast);
+  };
+
+  // Export Modal
+  $("btnExport").onclick = () => {
+    $("expBorderCheck").checked = state.filmBorder;
+    $("expProgressWrap").classList.remove("show");
+    $("expStatus").textContent = "";
+    const batchBtn = $("btnDoExportBatch");
+    if (state.queue.length > 1) {
+      batchBtn.style.display = "inline-flex";
+      batchBtn.textContent = I18N[state.lang].batchExportBtn(state.queue.length);
+    } else {
+      batchBtn.style.display = "none";
+    }
+    $("exportModal").classList.add("show");
+  };
+  $("expFormat").onchange = () => {
+    $("expQualityWrap").style.display = $("expFormat").value === "image/jpeg" ? "block" : "none";
+  };
+
+  function exportCanvasBlob(imgEl, opts, mime, quality) {
+    return new Promise((resolve) => {
+      const c = document.createElement("canvas");
+      renderToCanvas(imgEl, c, opts);
+      c.toBlob(blob => resolve(blob), mime, quality);
+    });
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $("btnDoExportOne").onclick = async () => {
+    const mime = $("expFormat").value;
+    const ext = mime === "image/png" ? "png" : "jpg";
+    const q = parseFloat($("expQuality").value);
+    const opts = { ...state, filmBorder: $("expBorderCheck").checked, isComparing: false };
+    $("expStatus").textContent = "Processing...";
+    const blob = await exportCanvasBlob(sourceImage, opts, mime, q);
+    const p = PRESETS.find(x => x.id === state.presetId) || PRESETS[0];
+    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    triggerDownload(blob, `filmlab-${slug}.${ext}`);
+    $("exportModal").classList.remove("show");
+    showToast(I18N[state.lang].exportedToast);
+  };
+
+  $("btnDoExportBatch").onclick = async () => {
+    const mime = $("expFormat").value;
+    const ext = mime === "image/png" ? "png" : "jpg";
+    const q = parseFloat($("expQuality").value);
+    const opts = { ...state, filmBorder: $("expBorderCheck").checked, isComparing: false };
+    const p = PRESETS.find(x => x.id === state.presetId) || PRESETS[0];
+    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+    $("expProgressWrap").classList.add("show");
+    $("expProgressBar").style.width = "0%";
+
+    const useZip = typeof JSZip !== "undefined";
+    const zip = useZip ? new JSZip() : null;
+
+    for (let i = 0; i < state.queue.length; i++) {
+      const item = state.queue[i];
+      $("expStatus").textContent = `Processing ${i + 1} / ${state.queue.length}...`;
+      const blob = await exportCanvasBlob(item.img, opts, mime, q);
+      const baseName = item.name.replace(/\.[^.]+$/, "");
+      const outName = `${baseName}-${slug}.${ext}`;
+      if (useZip) zip.file(outName, blob);
+      else triggerDownload(blob, outName);
+      $("expProgressBar").style.width = `${Math.round(((i + 1) / state.queue.length) * 100)}%`;
+      await new Promise(r => setTimeout(r, 30));
+    }
+
+    if (useZip) {
+      $("expStatus").textContent = "Creating ZIP...";
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      triggerDownload(zipBlob, `filmlab-batch-${slug}.zip`);
+    }
+    $("exportModal").classList.remove("show");
+    showToast(I18N[state.lang].exportedToast);
+  };
+
+  // ================= INIT =================
+  // Set active superTab button
+  $("superTabs").querySelectorAll(".super-tab").forEach(t => t.classList.toggle("active", t.dataset.super === state.superTab));
+  syncSlidersFromState();
+  renderBrands();
+  applyI18n();
+  loadSample("portrait");
+
+  // Register Service Worker for PWA offline support on GitHub Pages
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
